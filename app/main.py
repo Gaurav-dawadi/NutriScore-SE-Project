@@ -1,0 +1,831 @@
+"""NutriScore API and static web application."""
+
+import csv
+import io
+import json
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from fastapi import Depends, FastAPI, File, HTTPException, Request, Response, UploadFile
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.db import audit, database, init_db, now_text, public_user, row_dict
+from app.nutrition import NUTRIENT_FIELDS, calculate_totals, nutrition_from_item
+from app.scoring import rate_food
+from app.security import hash_password, new_session_token, token_hash, verify_password
+
+ROOT = Path(__file__).resolve().parent.parent
+STATIC = Path(__file__).resolve().parent / "static"
+app = FastAPI(title="NutriScore", description="Meal nutrition estimates and quality scores")
+app.mount("/static", StaticFiles(directory=STATIC), name="static")
+GOAL_NAMES = {"low_sodium", "high_protein", "vegetarian", "low_sugar", "low_fat"}
+MEAL_TYPES = {"breakfast", "lunch", "dinner", "snack"}
+
+
+@app.on_event("startup")
+def start_app():
+    init_db()
+
+
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse(STATIC / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "application": "NutriScore"}
+
+
+def current_user(request: Request, optional: bool = False):
+    token = request.cookies.get("nutriscore_session")
+    if not token:
+        if optional:
+            return None
+        raise HTTPException(status_code=401, detail="Please sign in first.")
+    with database() as db:
+        row = db.execute(
+            """SELECT users.* FROM sessions JOIN users ON users.id=sessions.user_id
+               WHERE sessions.token_hash=? AND sessions.expires_at>?""",
+            (token_hash(token), now_text()),
+        ).fetchone()
+    user = public_user(row)
+    if not user or user["status"] != "active":
+        if optional:
+            return None
+        raise HTTPException(status_code=401, detail="Your session is not active. Please sign in again.")
+    return user
+
+
+def role_user(request: Request, *roles):
+    user = current_user(request)
+    if user["role"] not in roles:
+        raise HTTPException(status_code=403, detail="This action is not available for your account role.")
+    return user
+
+
+def read_user(request: Request):
+    return current_user(request)
+
+
+def require_admin(request: Request):
+    return role_user(request, "admin")
+
+
+def require_partner(request: Request):
+    return role_user(request, "partner")
+
+
+def require_diner(request: Request):
+    return role_user(request, "diner")
+
+
+def goals_for(user):
+    return user.get("goals", []) if user else []
+
+
+def normalized_score(nutrients, goals=None, vegetarian=True):
+    result = rate_food(nutrients, goals, vegetarian)
+    return result
+
+
+def estimate_menu_item(row, goals=None):
+    nutrients = nutrition_from_item(row)
+    score = normalized_score(nutrients["per_serving"], goals, bool(row["vegetarian"]))
+    return {
+        "id": row["id"],
+        "restaurant_name": row["restaurant_name"],
+        "name": row["name"],
+        "category": row["category"],
+        "portion_grams": row["portion_grams"],
+        "nutrition": nutrients,
+        "rating": score,
+        "data_source": row["data_source"],
+        "estimate_label": "Estimate",
+        "vegetarian": bool(row["vegetarian"]),
+        "status": row["status"],
+    }
+
+
+def ingredient_rows(db, entries):
+    if not isinstance(entries, list) or not entries:
+        raise HTTPException(status_code=400, detail="Add at least one ingredient.")
+    if len(entries) > 50:
+        raise HTTPException(status_code=400, detail="A meal can include up to 50 ingredients.")
+    rows = []
+    seen_ids = set()
+    for entry in entries:
+        try:
+            ingredient_id = int(entry["ingredient_id"])
+            grams = float(entry["grams"])
+        except (KeyError, TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Each ingredient needs an ingredient_id and grams.")
+        if grams <= 0 or grams > 10000:
+            raise HTTPException(status_code=400, detail="Ingredient grams must be between 0 and 10,000.")
+        if ingredient_id in seen_ids:
+            raise HTTPException(status_code=400, detail="Add each ingredient once and combine its total grams.")
+        seen_ids.add(ingredient_id)
+        row = db.execute("SELECT * FROM ingredients WHERE id=?", (ingredient_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"Ingredient {ingredient_id} was not found.")
+        record = dict(row)
+        record["grams"] = grams
+        rows.append(record)
+    return rows
+
+
+def compute_meal(db, entries, servings, goals=None):
+    rows = ingredient_rows(db, entries)
+    nutrients = calculate_totals(rows, servings)
+    vegetarian = all(bool(row["vegetarian"]) for row in rows)
+    rating = normalized_score(nutrients["per_serving"], goals, vegetarian)
+    sources = sorted({row["source"] for row in rows})
+    return {
+        "nutrition": nutrients,
+        "rating": rating,
+        "data_source": "; ".join(sources),
+        "estimate_label": "Estimate",
+        "vegetarian": vegetarian,
+        "ingredients": [{"ingredient_id": row["id"], "name": row["name"], "grams": row["grams"]} for row in rows],
+    }
+
+
+def safe_float(value, field):
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail=f"{field} must be a number.")
+    if number < 0:
+        raise HTTPException(status_code=400, detail=f"{field} cannot be negative.")
+    return number
+
+
+def ensure_recurring_meals(db, user_id, start_date, end_date, include_inactive=False):
+    """Create a separate planned meal row for each recurring meal and day."""
+    if include_inactive:
+        templates = db.execute(
+            "SELECT * FROM recurring_meals WHERE user_id=? AND starts_on<=?",
+            (user_id, end_date),
+        ).fetchall()
+    else:
+        templates = db.execute(
+            "SELECT * FROM recurring_meals WHERE user_id=? AND active=1 AND starts_on<=?",
+            (user_id, end_date),
+        ).fetchall()
+
+    for template in templates:
+        first_day = max(start_date, template["starts_on"])
+        last_day = end_date
+        if template["ends_on"]:
+            last_day = min(last_day, template["ends_on"])
+        if first_day > last_day:
+            continue
+
+        day = datetime.strptime(first_day, "%Y-%m-%d").date()
+        final_day = datetime.strptime(last_day, "%Y-%m-%d").date()
+        while day <= final_day:
+            planned_date = day.isoformat()
+            db.execute(
+                """INSERT OR IGNORE INTO logged_meals
+                (user_id,title,source_type,meal_type,eaten_at,servings,nutrients_json,score,grade,
+                 data_source,created_at,planned_for,status,consumed_servings,recurring_meal_id)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    user_id, template["title"], template["source_type"], template["meal_type"],
+                    planned_date + "T00:00:00+00:00", template["servings"],
+                    template["nutrients_json"], template["score"], template["grade"],
+                    template["data_source"], now_text(), planned_date, "planned",
+                    template["consumed_servings"], template["id"],
+                ),
+            )
+            day += timedelta(days=1)
+
+
+@app.post("/api/auth/register")
+def register(body: dict, response: Response):
+    email = str(body.get("email", "")).strip().lower()
+    name = str(body.get("display_name", "")).strip()
+    password = str(body.get("password", ""))
+    if not email or "@" not in email or not name or len(password) < 8:
+        raise HTTPException(status_code=400, detail="Enter a valid email, display name, and password with at least 8 characters.")
+    with database() as db:
+        if db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="That email is already registered.")
+        cursor = db.execute(
+            "INSERT INTO users(email,display_name,password_hash,role,status,created_at) VALUES(?,?,?,?,?,?)",
+            (email, name, hash_password(password), "diner", "active", now_text()),
+        )
+        user_id = cursor.lastrowid
+        audit(db, user_id, "register", "user", user_id, "Diner account created")
+    set_session(response, user_id)
+    return {"user": {"id": user_id, "email": email, "display_name": name, "role": "diner", "goals": []}}
+
+
+@app.post("/api/auth/register-partner")
+def register_partner(body: dict, response: Response):
+    email = str(body.get("email", "")).strip().lower()
+    name = str(body.get("display_name", "")).strip()
+    password = str(body.get("password", ""))
+    if not email or "@" not in email or not name or len(password) < 8:
+        raise HTTPException(status_code=400, detail="Enter a valid email, restaurant name, and password with at least 8 characters.")
+    with database() as db:
+        if db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone():
+            raise HTTPException(status_code=409, detail="That email is already registered.")
+        cursor = db.execute(
+            "INSERT INTO users(email,display_name,password_hash,role,status,created_at) VALUES(?,?,?,?,?,?)",
+            (email, name, hash_password(password), "partner", "active", now_text()),
+        )
+        user_id = cursor.lastrowid
+        audit(db, user_id, "register", "user", user_id, "Partner account created")
+    set_session(response, user_id)
+    return {"user": {"id": user_id, "email": email, "display_name": name, "role": "partner", "goals": []}}
+
+
+def set_session(response, user_id):
+    token = new_session_token()
+    expiry = datetime.now(timezone.utc) + timedelta(days=7)
+    with database() as db:
+        db.execute("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)", (token_hash(token), user_id, expiry.isoformat()))
+    response.set_cookie("nutriscore_session", token, httponly=True, samesite="lax", secure=False, max_age=7 * 24 * 60 * 60)
+
+
+@app.post("/api/auth/login")
+def login(body: dict, response: Response):
+    email = str(body.get("email", "")).strip().lower()
+    password = str(body.get("password", ""))
+    with database() as db:
+        row = db.execute("SELECT * FROM users WHERE email=?", (email,)).fetchone()
+    if row is None or not verify_password(password, row["password_hash"]):
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    if row["status"] != "active":
+        raise HTTPException(status_code=403, detail="This account is inactive. Contact an administrator.")
+    set_session(response, row["id"])
+    return {"user": public_user(row)}
+
+
+@app.post("/api/auth/logout")
+def logout(request: Request, response: Response):
+    token = request.cookies.get("nutriscore_session")
+    if token:
+        with database() as db:
+            db.execute("DELETE FROM sessions WHERE token_hash=?", (token_hash(token),))
+    response.delete_cookie("nutriscore_session")
+    return {"message": "You are signed out."}
+
+
+@app.get("/api/me")
+def me(request: Request):
+    return {"user": current_user(request, optional=True)}
+
+
+@app.get("/api/profile")
+def get_profile(user=Depends(read_user)):
+    return {"user": user, "available_goals": sorted(GOAL_NAMES)}
+
+
+@app.put("/api/profile")
+def update_profile(body: dict, user=Depends(read_user)):
+    name = str(body.get("display_name", user["display_name"])).strip()
+    goals = body.get("goals", [])
+    if not name or not isinstance(goals, list) or any(goal not in GOAL_NAMES for goal in goals):
+        raise HTTPException(status_code=400, detail="Choose a display name and valid dietary goals.")
+    with database() as db:
+        db.execute("UPDATE users SET display_name=?,goals_json=? WHERE id=?", (name, json.dumps(sorted(set(goals))), user["id"]))
+        audit(db, user["id"], "update profile", "user", user["id"], "Updated display name or dietary goals")
+        saved = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
+    return {"user": public_user(saved)}
+
+
+@app.get("/api/ingredients")
+def list_ingredients(request: Request, search: str = ""):
+    user = current_user(request, optional=True)
+    query = f"%{search.strip()}%"
+    with database() as db:
+        rows = db.execute("SELECT * FROM ingredients WHERE name LIKE ? OR category LIKE ? ORDER BY name", (query, query)).fetchall()
+    output = []
+    for row in rows:
+        item = row_dict(row)
+        values = {field: item[field] for field in NUTRIENT_FIELDS}
+        item["rating"] = normalized_score(values, goals_for(user), bool(item["vegetarian"]))
+        item["vegetarian"] = bool(item["vegetarian"])
+        output.append(item)
+    return {"ingredients": output}
+
+
+@app.post("/api/calculate")
+def calculate(body: dict, request: Request):
+    user = current_user(request, optional=True)
+    servings = body.get("servings", 1)
+    try:
+        servings = int(servings)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Servings must be a whole number.")
+    if servings < 1 or servings > 50:
+        raise HTTPException(status_code=400, detail="Servings must be between 1 and 50.")
+    with database() as db:
+        return compute_meal(db, body.get("ingredients", []), servings, goals_for(user))
+
+
+@app.get("/api/menu-items")
+def search_menu_items(request: Request, search: str = ""):
+    user = current_user(request, optional=True)
+    query = f"%{search.strip()}%"
+    with database() as db:
+        if user and user["role"] == "partner":
+            rows = db.execute(
+                """SELECT * FROM menu_items
+                   WHERE partner_id=? AND (name LIKE ? OR restaurant_name LIKE ?)
+                   ORDER BY name LIMIT 100""",
+                (user["id"], query, query),
+            ).fetchall()
+        else:
+            rows = db.execute(
+                """SELECT * FROM menu_items
+                   WHERE status='approved' AND (name LIKE ? OR restaurant_name LIKE ?)
+                   ORDER BY restaurant_name,name LIMIT 100""",
+                (query, query),
+            ).fetchall()
+    return {"menu_items": [estimate_menu_item(row, goals_for(user)) for row in rows]}
+
+
+@app.get("/api/menu-items/{menu_item_id}")
+def get_menu_item(menu_item_id: int, request: Request):
+    user = current_user(request, optional=True)
+    with database() as db:
+        if user and user["role"] == "partner":
+            row = db.execute(
+                "SELECT * FROM menu_items WHERE id=? AND partner_id=?",
+                (menu_item_id, user["id"]),
+            ).fetchone()
+        else:
+            row = db.execute("SELECT * FROM menu_items WHERE id=? AND status='approved'", (menu_item_id,)).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="Menu item was not found.")
+    return estimate_menu_item(row, goals_for(user))
+
+
+@app.get("/api/recipes")
+def list_recipes(user=Depends(require_diner)):
+    with database() as db:
+        rows = db.execute("SELECT * FROM recipes WHERE user_id=? ORDER BY name", (user["id"],)).fetchall()
+        output = []
+        for recipe in rows:
+            ingredients = db.execute(
+                "SELECT ingredient_id,grams FROM recipe_ingredients WHERE recipe_id=?", (recipe["id"],)
+            ).fetchall()
+            output.append({**row_dict(recipe), "ingredients": [row_dict(item) for item in ingredients]})
+    return {"recipes": output}
+
+
+@app.post("/api/recipes")
+def save_recipe(body: dict, user=Depends(require_diner)):
+    name = str(body.get("name", "")).strip()
+    try:
+        servings = int(body.get("servings", 1) or 1)
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Servings must be a whole number.")
+    entries = body.get("ingredients", [])
+    if not name or servings < 1 or servings > 50:
+        raise HTTPException(status_code=400, detail="Enter a recipe name and 1–50 servings.")
+    with database() as db:
+        rows = ingredient_rows(db, entries)
+        cursor = db.execute("INSERT INTO recipes(user_id,name,servings,created_at) VALUES(?,?,?,?)", (user["id"], name, servings, now_text()))
+        recipe_id = cursor.lastrowid
+        for row in rows:
+            db.execute("INSERT INTO recipe_ingredients(recipe_id,ingredient_id,grams) VALUES(?,?,?)", (recipe_id, row["id"], row["grams"]))
+        audit(db, user["id"], "create recipe", "recipe", recipe_id, name)
+    return {"id": recipe_id, "name": name, "message": "Recipe saved."}
+
+
+@app.post("/api/logged-meals")
+def log_meal(body: dict, request: Request, user=Depends(require_diner)):
+    source_type = body.get("source_type", "home-cooked")
+    meal_type = body.get("meal_type", "snack")
+    title = str(body.get("title", "")).strip()
+    if source_type not in {"restaurant", "home-cooked"} or meal_type not in MEAL_TYPES or not title:
+        raise HTTPException(status_code=400, detail="Provide a meal name, source type, and valid meal type.")
+    planned_for = str(body.get("planned_for", datetime.now().date().isoformat()))
+    try:
+        datetime.strptime(planned_for, "%Y-%m-%d")
+        consumed_servings = safe_float(body.get("consumed_servings", 1), "consumed_servings")
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail="Use a valid date and serving amount.") from error
+    if consumed_servings <= 0 or consumed_servings > 20:
+        raise HTTPException(status_code=400, detail="Servings planned must be greater than 0 and no more than 20.")
+    repeat_daily = body.get("repeat_daily", True)
+    if not isinstance(repeat_daily, bool):
+        raise HTTPException(status_code=400, detail="repeat_daily must be true or false.")
+
+    if source_type == "restaurant":
+        menu_item_id = body.get("menu_item_id")
+        if not menu_item_id:
+            raise HTTPException(status_code=400, detail="A restaurant meal needs a menu_item_id.")
+        try:
+            menu_item_id = int(menu_item_id)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="menu_item_id must be a whole number.")
+        with database() as db:
+            row = db.execute("SELECT * FROM menu_items WHERE id=? AND status='approved'", (menu_item_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Approved menu item was not found.")
+            estimate = estimate_menu_item(row, goals_for(user))
+            nutrients = estimate["nutrition"]
+            rating = estimate["rating"]
+            data_source = row["data_source"]
+            servings = 1
+            # A diner may enter adjusted values when a prepared item differs
+            # from the published menu portion.
+            if isinstance(body.get("nutrition"), dict):
+                adjusted = {field: safe_float(body["nutrition"].get(field, nutrients["per_serving"][field]), field)
+                            for field in NUTRIENT_FIELDS}
+                nutrients = {"total": adjusted, "per_serving": adjusted, "servings": 1}
+                rating = normalized_score(adjusted, goals_for(user), bool(row["vegetarian"]))
+                data_source = row["data_source"] + " (user-adjusted estimate)"
+    else:
+        try:
+            servings = int(body.get("servings", 1) or 1)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Servings must be a whole number.")
+        if servings < 1 or servings > 50:
+            raise HTTPException(status_code=400, detail="Servings must be between 1 and 50.")
+        with database() as db:
+            estimate = compute_meal(db, body.get("ingredients", []), servings, goals_for(user))
+            nutrients = estimate["nutrition"]
+            rating = estimate["rating"]
+            data_source = estimate["data_source"]
+
+    with database() as db:
+        recurring_meal_id = None
+        if repeat_daily:
+            recurring = db.execute(
+                """INSERT INTO recurring_meals
+                (user_id,title,source_type,meal_type,servings,nutrients_json,score,grade,data_source,
+                 consumed_servings,starts_on,active,created_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    user["id"], title, source_type, meal_type, servings, json.dumps(nutrients),
+                    rating["score"], rating["grade"], data_source, consumed_servings,
+                    planned_for, 1, now_text(),
+                ),
+            )
+            recurring_meal_id = recurring.lastrowid
+        cursor = db.execute(
+            """INSERT INTO logged_meals
+            (user_id,title,source_type,meal_type,eaten_at,servings,nutrients_json,score,grade,data_source,
+             created_at,planned_for,status,consumed_servings,recurring_meal_id)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (user["id"], title, source_type, meal_type, planned_for + "T00:00:00+00:00",
+             servings, json.dumps(nutrients), rating["score"], rating["grade"], data_source,
+             now_text(), planned_for, "planned", consumed_servings, recurring_meal_id),
+        )
+        meal_id = cursor.lastrowid
+        audit(db, user["id"], "plan meal", "logged_meal", meal_id, planned_for + ": " + title)
+    return {
+        "id": meal_id,
+        "status": "planned",
+        "recurring": repeat_daily,
+        "message": "Meal added to your daily plan.",
+    }
+
+
+@app.get("/api/logged-meals")
+def meal_history(source: str = "", start: str = "", end: str = "", user=Depends(require_diner)):
+    clauses = ["user_id=?"]
+    args = [user["id"]]
+    if source in {"restaurant", "home-cooked"}:
+        clauses.append("source_type=?"); args.append(source)
+    if start:
+        clauses.append("date(planned_for)>=date(?)"); args.append(start)
+    if end:
+        clauses.append("date(planned_for)<=date(?)"); args.append(end)
+    with database() as db:
+        if start and end:
+            ensure_recurring_meals(db, user["id"], start, end)
+        elif end:
+            earliest = db.execute(
+                "SELECT MIN(starts_on) FROM recurring_meals WHERE user_id=?",
+                (user["id"],),
+            ).fetchone()[0]
+            if earliest and earliest <= end:
+                ensure_recurring_meals(db, user["id"], earliest, end, include_inactive=True)
+        rows = db.execute(f"SELECT * FROM logged_meals WHERE {' AND '.join(clauses)} ORDER BY planned_for DESC,id DESC", args).fetchall()
+    return {"meals": [{**row_dict(row), "nutrition": json.loads(row["nutrients_json"])} for row in rows]}
+
+
+@app.patch("/api/logged-meals/{meal_id}/status")
+def update_meal_status(meal_id: int, body: dict, user=Depends(require_diner)):
+    status = body.get("status")
+    if status not in {"planned", "eaten", "skipped"}:
+        raise HTTPException(status_code=400, detail="Status must be planned, eaten, or skipped.")
+    with database() as db:
+        row = db.execute(
+            "SELECT * FROM logged_meals WHERE id=? AND user_id=?",
+            (meal_id, user["id"]),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Meal was not found.")
+        consumed_servings = row["consumed_servings"]
+        if "consumed_servings" in body:
+            consumed_servings = safe_float(body["consumed_servings"], "consumed_servings")
+            if consumed_servings <= 0 or consumed_servings > 20:
+                raise HTTPException(status_code=400, detail="Servings eaten must be greater than 0 and no more than 20.")
+        eaten_at = now_text() if status == "eaten" else row["eaten_at"]
+        db.execute(
+            "UPDATE logged_meals SET status=?,consumed_servings=?,eaten_at=? WHERE id=?",
+            (status, consumed_servings, eaten_at, meal_id),
+        )
+        audit(db, user["id"], "update meal status", "logged_meal", meal_id, status)
+    return {"id": meal_id, "status": status, "consumed_servings": consumed_servings}
+
+
+@app.post("/api/recurring-meals/{recurring_meal_id}/stop")
+def stop_recurring_meal(recurring_meal_id: int, user=Depends(require_diner)):
+    today = datetime.now().date().isoformat()
+    with database() as db:
+        row = db.execute(
+            "SELECT id,title FROM recurring_meals WHERE id=? AND user_id=? AND active=1",
+            (recurring_meal_id, user["id"]),
+        ).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Active daily meal was not found.")
+        db.execute(
+            "UPDATE recurring_meals SET active=0,ends_on=? WHERE id=?",
+            (today, recurring_meal_id),
+        )
+        db.execute(
+            """DELETE FROM logged_meals
+               WHERE recurring_meal_id=? AND planned_for>? AND status='planned'""",
+            (recurring_meal_id, today),
+        )
+        audit(db, user["id"], "stop daily meal", "recurring_meal", recurring_meal_id, row["title"])
+    return {"id": recurring_meal_id, "active": False, "message": "This meal will not be added to future daily plans."}
+
+
+@app.patch("/api/logged-meals/{meal_id}")
+def update_meal(meal_id: int, body: dict, user=Depends(require_diner)):
+    with database() as db:
+        row = db.execute("SELECT * FROM logged_meals WHERE id=? AND user_id=?", (meal_id, user["id"])).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Meal was not found.")
+        meal_type = body.get("meal_type", row["meal_type"])
+        planned_for = body.get("planned_for", row["planned_for"])
+        title = str(body.get("title", row["title"])).strip()
+        if meal_type not in MEAL_TYPES or not title:
+            raise HTTPException(status_code=400, detail="Enter a meal name and valid meal type.")
+        try:
+            datetime.strptime(planned_for, "%Y-%m-%d")
+        except (TypeError, ValueError) as error:
+            raise HTTPException(status_code=400, detail="Use a date in YYYY-MM-DD format.") from error
+        db.execute("UPDATE logged_meals SET title=?,meal_type=?,planned_for=? WHERE id=?", (title, meal_type, planned_for, meal_id))
+        audit(db, user["id"], "update meal", "logged_meal", meal_id, title)
+    return {"message": "Meal updated."}
+
+
+@app.delete("/api/logged-meals/{meal_id}")
+def delete_meal(meal_id: int, user=Depends(require_diner)):
+    with database() as db:
+        row = db.execute("SELECT title FROM logged_meals WHERE id=? AND user_id=?", (meal_id, user["id"])).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Meal was not found.")
+        db.execute("DELETE FROM logged_meals WHERE id=?", (meal_id,))
+        audit(db, user["id"], "delete meal", "logged_meal", meal_id, row["title"])
+    return {"message": "Meal deleted."}
+
+
+@app.post("/api/compare")
+def compare_meals(body: dict, user=Depends(require_diner)):
+    meal_ids = body.get("meal_ids", [])
+    if not isinstance(meal_ids, list) or not 2 <= len(meal_ids) <= 3:
+        raise HTTPException(status_code=400, detail="Choose 2 or 3 logged meals to compare.")
+    try:
+        meal_ids = [int(meal_id) for meal_id in meal_ids]
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=400, detail="Meal IDs must be whole numbers.")
+    if any(meal_id < 1 for meal_id in meal_ids) or len(set(meal_ids)) != len(meal_ids):
+        raise HTTPException(status_code=400, detail="Choose 2 or 3 different logged meals.")
+    placeholders = ",".join("?" for _ in meal_ids)
+    with database() as db:
+        rows = db.execute(f"SELECT * FROM logged_meals WHERE user_id=? AND id IN ({placeholders})", [user["id"], *meal_ids]).fetchall()
+    if len(rows) != len(set(meal_ids)):
+        raise HTTPException(status_code=404, detail="One or more selected meals were not found.")
+    return {"meals": [{**row_dict(row), "nutrition": json.loads(row["nutrients_json"])} for row in rows]}
+
+
+@app.get("/api/summary")
+def meal_summary(user=Depends(require_diner)):
+    today = datetime.now().date()
+    week_start = today - timedelta(days=today.weekday())
+    with database() as db:
+        ensure_recurring_meals(
+            db, user["id"], today.isoformat(), today.isoformat()
+        )
+        rows = db.execute(
+            "SELECT * FROM logged_meals WHERE user_id=? AND date(planned_for) BETWEEN date(?) AND date(?) ORDER BY planned_for",
+            (user["id"], week_start.isoformat(), today.isoformat()),
+        ).fetchall()
+    daily_plan, eaten_today, eaten_this_week = [], [], []
+    weekly_counts = {"planned": 0, "eaten": 0, "skipped": 0}
+    for row in rows:
+        data = row_dict(row)
+        data["nutrition"] = json.loads(row["nutrients_json"])
+        data["nutrition"]["consumed"] = {
+            key: round(data["nutrition"]["per_serving"].get(key, 0) * row["consumed_servings"], 2)
+            for key in NUTRIENT_FIELDS
+        }
+        weekly_counts[row["status"]] = weekly_counts.get(row["status"], 0) + 1
+        if row["status"] == "eaten":
+            eaten_this_week.append(data)
+        if row["planned_for"] == today.isoformat():
+            daily_plan.append(data)
+            if row["status"] == "eaten":
+                eaten_today.append(data)
+    totals = {
+        key: round(sum(item["nutrition"]["consumed"][key] for item in eaten_today), 2)
+        for key in NUTRIENT_FIELDS
+    }
+    scores = [item["score"] for item in eaten_this_week]
+    average = round(sum(scores) / len(scores), 1) if scores else None
+    return {
+        "date": today.isoformat(),
+        "daily_plan": daily_plan,
+        "daily_eaten_meals": eaten_today,
+        "daily_nutrients": totals,
+        "daily_eaten_count": len(eaten_today),
+        "weekly_average_score": average,
+        "weekly_eaten_count": len(eaten_this_week),
+        "weekly_counts": weekly_counts,
+    }
+
+
+@app.post("/api/reports")
+def report_inaccuracy(body: dict, request: Request):
+    user = current_user(request, optional=True)
+    description = str(body.get("description", "")).strip()
+    if len(description) < 5:
+        raise HTTPException(status_code=400, detail="Please describe the issue in a few words.")
+    menu_item_id = body.get("menu_item_id")
+    with database() as db:
+        cursor = db.execute(
+            "INSERT INTO issue_reports(user_id,menu_item_id,description,created_at) VALUES(?,?,?,?)",
+            (user["id"] if user else None, menu_item_id, description, now_text()),
+        )
+    return {"id": cursor.lastrowid, "message": "Report submitted."}
+
+
+@app.get("/api/partner/menu-items")
+def partner_items(user=Depends(require_partner)):
+    with database() as db:
+        rows = db.execute("SELECT * FROM menu_items WHERE partner_id=? ORDER BY updated_at DESC", (user["id"],)).fetchall()
+    return {"menu_items": [row_dict(row) for row in rows]}
+
+
+@app.post("/api/partner/menu-items")
+def create_partner_item(body: dict, user=Depends(require_partner)):
+    name = str(body.get("name", "")).strip()
+    restaurant_name = str(body.get("restaurant_name", user["display_name"])).strip()
+    if not name or not restaurant_name:
+        raise HTTPException(status_code=400, detail="Enter a restaurant and item name.")
+    nutrition = body.get("nutrition", {})
+    values = [safe_float(nutrition.get(field, 0), field) for field in NUTRIENT_FIELDS]
+    with database() as db:
+        cursor = db.execute(
+            """INSERT INTO menu_items
+            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,partner_id,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (restaurant_name, name, body.get("category", "Meal"), safe_float(body.get("portion_grams", 100), "portion_grams"),
+             *values, int(bool(body.get("vegetarian", True))),
+             "Partner submission: " + str(body.get("data_source", "not provided")).strip(),
+             "pending", user["id"], now_text()),
+        )
+        audit(db, user["id"], "submit menu item", "menu_item", cursor.lastrowid, name)
+    return {"id": cursor.lastrowid, "status": "pending", "message": "Item sent for administrator review."}
+
+
+@app.get("/api/admin/menu-items/pending")
+def pending_items(user=Depends(require_admin)):
+    with database() as db:
+        rows = db.execute("SELECT * FROM menu_items WHERE status='pending' ORDER BY updated_at").fetchall()
+    return {"menu_items": [row_dict(row) for row in rows]}
+
+
+@app.post("/api/admin/menu-items/{item_id}/review")
+def review_item(item_id: int, body: dict, user=Depends(require_admin)):
+    decision = body.get("decision")
+    if decision not in {"approved", "rejected"}:
+        raise HTTPException(status_code=400, detail="Decision must be approved or rejected.")
+    comment = str(body.get("comment", ""))
+    with database() as db:
+        row = db.execute("SELECT id FROM menu_items WHERE id=? AND status='pending'", (item_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="Pending item was not found.")
+        db.execute("UPDATE menu_items SET status=?,data_source=?,updated_at=? WHERE id=?", (decision, "Partner submission - " + decision, now_text(), item_id))
+        audit(db, user["id"], f"{decision} menu item", "menu_item", item_id, comment)
+    return {"id": item_id, "status": decision, "comment": comment}
+
+
+def save_ingredient(db, values):
+    name = str(values.get("name", "")).strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Ingredient name is required.")
+    numeric = {field: safe_float(values.get(field, 0), field) for field in NUTRIENT_FIELDS}
+    try:
+        db.execute(
+            """INSERT INTO ingredients
+            (name,category,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,source,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(name) DO UPDATE SET category=excluded.category,calories=excluded.calories,
+            protein_g=excluded.protein_g,carbohydrates_g=excluded.carbohydrates_g,fat_g=excluded.fat_g,
+            sugar_g=excluded.sugar_g,sodium_mg=excluded.sodium_mg,vegetarian=excluded.vegetarian,
+            source=excluded.source,updated_at=excluded.updated_at""",
+            (name, values.get("category", "Other"), *(numeric[field] for field in NUTRIENT_FIELDS),
+             int(bool(values.get("vegetarian", True))), values.get("source") or "Administrator entry", now_text()),
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=f"Could not save ingredient: {exc}")
+    return db.execute("SELECT * FROM ingredients WHERE name=?", (name,)).fetchone()
+
+
+@app.post("/api/admin/ingredients")
+def create_ingredient(body: dict, user=Depends(require_admin)):
+    with database() as db:
+        row = save_ingredient(db, body)
+        audit(db, user["id"], "save ingredient", "ingredient", row["id"], row["name"])
+    return {"ingredient": row_dict(row)}
+
+
+@app.post("/api/admin/ingredients/import")
+async def import_ingredients(file: UploadFile = File(...), user=Depends(require_admin)):
+    raw = (await file.read()).decode("utf-8-sig")
+    reader = csv.DictReader(io.StringIO(raw))
+    required = {"name", "calories", "protein_g", "carbohydrates_g", "fat_g", "sugar_g", "sodium_mg"}
+    if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+        raise HTTPException(status_code=400, detail="CSV needs name, calories, protein_g, carbohydrates_g, fat_g, sugar_g, and sodium_mg columns.")
+    saved = 0
+    with database() as db:
+        for row in reader:
+            row.setdefault("category", "Other")
+            row.setdefault("vegetarian", "true")
+            row.setdefault("source", file.filename or "CSV import")
+            save_ingredient(db, row)
+            saved += 1
+        audit(db, user["id"], "import ingredients", "ingredient", None, f"Imported {saved} rows from {file.filename}")
+    return {"imported": saved, "message": f"Imported {saved} ingredient rows."}
+
+
+@app.get("/api/admin/users")
+def admin_users(user=Depends(require_admin)):
+    with database() as db:
+        rows = db.execute("SELECT id,email,display_name,role,status,created_at FROM users ORDER BY id").fetchall()
+    return {"users": [row_dict(row) for row in rows]}
+
+
+@app.post("/api/admin/users/{user_id}/status")
+def set_user_status(user_id: int, body: dict, user=Depends(require_admin)):
+    status = body.get("status")
+    if status not in {"active", "suspended"} or user_id == user["id"]:
+        raise HTTPException(status_code=400, detail="Choose active or suspended for another user.")
+    with database() as db:
+        row = db.execute("SELECT id FROM users WHERE id=?", (user_id,)).fetchone()
+        if row is None:
+            raise HTTPException(status_code=404, detail="User was not found.")
+        db.execute("UPDATE users SET status=? WHERE id=?", (status, user_id))
+        if status == "suspended":
+            db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+        audit(db, user["id"], "change user status", "user", user_id, status)
+    return {"id": user_id, "status": status}
+
+
+@app.get("/api/admin/audit-log")
+def admin_audit_log(user=Depends(require_admin)):
+    with database() as db:
+        rows = db.execute(
+            """SELECT audit_log.*,users.email FROM audit_log LEFT JOIN users ON users.id=audit_log.user_id
+               ORDER BY audit_log.created_at DESC LIMIT 500"""
+        ).fetchall()
+    return {"entries": [row_dict(row) for row in rows]}
+
+
+@app.get("/api/admin/reports")
+def admin_reports(user=Depends(require_admin)):
+    with database() as db:
+        rows = db.execute("SELECT * FROM issue_reports ORDER BY created_at DESC LIMIT 200").fetchall()
+    return {"reports": [row_dict(row) for row in rows]}
+
+
+@app.get("/api/model-info")
+def model_info():
+    return {
+        "algorithm": "DecisionTreeRegressor",
+        "features": NUTRIENT_FIELDS,
+        "score_range": [1, 10],
+        "grade_mapping": "9-10 A, 8 B, 7 C, 6 D, 5 E, 1-4 F",
+        "training_data": "Starter examples in data/scoring_training_examples.csv",
+        "notice": "Starter scores are for demonstrating the workflow. Replace the example labels with reviewed data before relying on the model.",
+    }
+
+
+def get_user_list():
+    with database() as db:
+        rows = db.execute("SELECT * FROM issue_reports ORDER BY created_at DESC LIMIT 200").fetchall()
+    return {"reports": [row_dict(row) for row in rows]}

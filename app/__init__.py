@@ -1,0 +1,1 @@
+"""NutriScore application package."""

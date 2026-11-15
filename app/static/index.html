@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>NutriScore — Meal Nutrition Estimator</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">NutriScore<span>Meal Nutrition Estimator</span></a>
+    <div id="account" class="account">Browsing as a guest</div>
+    <button id="logout" class="secondary hidden">Sign out</button>
+  </header>
+  <main>
+    <section class="hero">
+      <div><p class="eyebrow">FOOD, MADE CLEARER</p><h1>Understand your meal.<br><em>Choose with confidence.</em></h1>
+      <p>Compare nutrition estimates for restaurant meals and home-cooked recipes. Scores are informational estimates, not medical advice.</p></div>
+      <div class="hero-score"><strong>1–10</strong><span>nutrition score</span><small>with an easy A–F grade</small></div>
+    </section>
+    <section id="auth-panel" class="panel auth-panel">
+      <div><h2>Welcome</h2><p>Sign in to save meals, track your week, and set nutrition goals.</p></div>
+      <form id="login-form" class="inline-form">
+        <input name="email" type="email" placeholder="Email" required>
+        <input name="password" type="password" placeholder="Password" required>
+        <button>Sign in</button>
+      </form>
+      <details><summary>Create a diner account</summary>
+        <form id="register-form" class="inline-form">
+          <input name="display_name" placeholder="Your name" required>
+          <input name="email" type="email" placeholder="Email" required>
+          <input name="password" type="password" minlength="8" placeholder="Password (8+ characters)" required>
+          <button>Create account</button>
+        </form>
+      </details>
+      <details><summary>Create a restaurant partner account</summary>
+        <form id="partner-register-form" class="inline-form">
+          <input name="display_name" placeholder="Restaurant name" required>
+          <input name="email" type="email" placeholder="Email" required>
+          <input name="password" type="password" minlength="8" placeholder="Password (8+ characters)" required>
+          <button>Create partner account</button>
+        </form>
+      </details>
+      <p class="demo">Demo diner: diner@nutriscore.local / diner123</p>
+    </section>
+    <nav class="tabs" aria-label="Application sections">
+      <button class="tab active" data-view="restaurants">Restaurant meals</button>
+      <button class="tab diner-only" data-view="builder">Build a meal</button>
+      <button class="tab diner-only" data-view="plan">Daily plan</button>
+      <button class="tab diner-only" data-view="history">History</button>
+      <button class="tab" data-view="profile">Goals</button>
+      <button class="tab role-tab hidden" data-view="partner">Restaurant partner</button>
+      <button class="tab role-tab hidden" data-view="admin">Admin</button>
+    </nav>
+    <section id="restaurants" class="view panel">
+      <div class="section-head"><div><p class="eyebrow">MENU LOOKUP</p><h2>Restaurant meals</h2></div></div>
+      <form id="menu-search" class="search"><input name="search" placeholder="Search a meal or restaurant"><button>Search</button></form>
+      <div id="menu-results" class="cards"></div>
+    </section>
+    <section id="builder" class="view panel hidden diner-only">
+      <p class="eyebrow">HOME-COOKED</p><h2>Build a meal</h2>
+      <div class="builder-controls">
+        <label>Ingredient<select id="ingredient-select"></select></label>
+        <label>Amount in grams<input id="ingredient-grams" type="number" min="1" value="100"></label>
+        <button id="add-ingredient">Add ingredient</button>
+        <label>Servings<input id="servings" type="number" min="1" max="50" value="1"></label>
+        <label>Meal type<select id="meal-type"><option>breakfast</option><option>lunch</option><option>dinner</option><option selected>snack</option></select></label>
+      </div>
+      <ul id="ingredient-list" class="ingredient-list"></ul>
+      <div class="actions"><button id="calculate">Estimate nutrition and score</button><input id="meal-title" placeholder="Meal name"><button id="log-home" class="secondary">Add to daily plan</button><button id="save-recipe" class="secondary">Save recipe</button></div>
+      <div id="meal-result"></div>
+    </section>
+    <section id="plan" class="view panel hidden diner-only"><p class="eyebrow">DAILY PLAN</p><h2>Plan and record your meals</h2>
+      <p>Adding a meal marks it as planned. Mark it eaten or not eaten when the day is over. Only eaten meals count toward daily calories.</p>
+      <div class="actions"><label>Day<input id="plan-date" type="date"></label><label>Servings planned<input id="planned-servings" type="number" min="0.1" max="20" step="0.1" value="1"></label><button id="load-plan">Show this day</button></div>
+      <label class="repeat-choice"><input id="repeat-daily" type="checkbox" checked> Repeat meals I add every day until I stop them</label>
+      <p class="muted">Each new day starts as planned, so you can make a fresh eaten or not eaten choice.</p>
+      <div id="day-summary" class="result"></div><div id="plan-results" class="cards"></div>
+    </section>
+    <section id="history" class="view panel hidden diner-only"><p class="eyebrow">YOUR TRACKER</p><h2>History through yesterday</h2><p>Each day shows meals marked eaten and meals marked not eaten.</p><div class="actions"><button id="load-history">Refresh history</button><button id="load-summary" class="secondary">Weekly summary</button></div><div id="summary"></div><div id="history-results"></div></section>
+    <section id="profile" class="view panel hidden"><p class="eyebrow">PERSONALIZE</p><h2>Nutrition goals</h2><p>Goal adjustments are simple and shown with the food score.</p>
+      <form id="profile-form"><label>Display name<input name="display_name"></label>
+      <div class="checks">
+        <label><input type="checkbox" value="low_sodium"> Lower sodium</label><label><input type="checkbox" value="high_protein"> Higher protein</label>
+        <label><input type="checkbox" value="low_sugar"> Lower sugar</label><label><input type="checkbox" value="low_fat"> Lower fat</label>
+        <label><input type="checkbox" value="vegetarian"> Vegetarian</label>
+      </div><button>Save goals</button></form></section>
+    <section id="partner" class="view panel hidden"><p class="eyebrow">PARTNER PORTAL</p><h2>Submit a menu item</h2>
+      <form id="partner-form" class="grid-form"><input name="restaurant_name" placeholder="Restaurant name" required><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source">
+      <label><input name="vegetarian" type="checkbox" checked> Vegetarian</label>
+      <div class="nutrient-inputs"></div><button>Submit for review</button></form><div id="partner-results"></div>
+    </section>
+    <section id="admin" class="view panel hidden"><p class="eyebrow">ADMINISTRATION</p><h2>Review and manage</h2>
+      <div class="actions"><button id="pending-load">Load menu submissions</button><button id="users-load" class="secondary">Load users</button><button id="reports-load" class="secondary">Load issue reports</button></div>
+      <div id="admin-results"></div>
+      <h3>Import ingredient data</h3><p>CSV columns: name, category, calories, protein_g, carbohydrates_g, fat_g, sugar_g, sodium_mg, vegetarian, source.</p>
+      <form id="ingredient-import"><input type="file" name="file" accept=".csv" required><button>Import CSV</button></form>
+    </section>
+    <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer>
+    <div id="notice" role="status" aria-live="polite"></div>
+  </main>
+  <script src="/static/app.js"></script>
+</body></html>
