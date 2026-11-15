@@ -1,0 +1,13 @@
+name,category,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,source
+Rolled oats,Grains,389,16.9,66.3,6.9,0.9,2,true,Example data - replace with verified food database values
+Brown rice,Grains,370,7.5,77.2,2.7,0.9,7,true,Example data - replace with verified food database values
+Lentils,Legumes,116,9.0,20.1,0.4,1.8,2,true,Example data - replace with verified food database values
+Spinach,Vegetables,23,2.9,3.6,0.4,0.4,79,true,Example data - replace with verified food database values
+Broccoli,Vegetables,34,2.8,6.6,0.4,1.7,33,true,Example data - replace with verified food database values
+Apple,Fruit,52,0.3,13.8,0.2,10.4,1,true,Example data - replace with verified food database values
+Plain yogurt,Dairy,61,3.5,4.7,3.3,4.7,46,true,Example data - replace with verified food database values
+Egg,Protein,155,13.0,1.1,11.0,1.1,124,false,Example data - replace with verified food database values
+Chicken breast,Protein,165,31.0,0.0,3.6,0.0,74,false,Example data - replace with verified food database values
+Tofu,Protein,144,17.3,2.8,8.7,0.6,14,true,Example data - replace with verified food database values
+French fries,Prepared food,312,3.4,41.4,15.0,0.3,210,false,Example data - replace with verified food database values
+Chocolate cookie,Prepared food,488,6.0,64.0,24.0,32.0,350,true,Example data - replace with verified food database values
