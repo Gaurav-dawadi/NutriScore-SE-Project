@@ -60,8 +60,17 @@ async function refreshMe() {
   $('#auth-panel').classList.toggle('hidden',!!me);
  $('#logout').classList.toggle('hidden',!me);
 
-  document.querySelectorAll('.role-tab').forEach(t=>t.classList.toggle('hidden',!me||(t.dataset.view==='partner'&&me.role!=='partner')||(t.dataset.view==='admin'&&me.role!=='admin')));
+  document.querySelectorAll('.requires-login').forEach(element => {
+    element.classList.toggle('auth-hidden', !me);
+  });
+  document.querySelectorAll('.role-tab').forEach(t=>t.classList.toggle('hidden',!me||(t.dataset.view==='partner'&&me.role!=='partner')||(t.dataset.view==='admin')));
   document.querySelectorAll('.diner-only').forEach(section=>section.classList.toggle('role-hidden',!!me&&me.role!=='diner'));
+
+  const activeTab = document.querySelector('.tab.active');
+  if (!me && activeTab && activeTab.classList.contains('requires-login')) {
+    document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.view === 'restaurants'));
+    document.querySelectorAll('.view').forEach(view => view.classList.toggle('hidden', view.id !== 'restaurants'));
+  }
 
   if(me) {
     await loadProfile();
@@ -375,7 +384,8 @@ await loadIngredients();
 }catch(x){notice(x.message);
 }});
 
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('requires-login')&&!needLogin())return;
+document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));
 document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==b.dataset.view));
 if(b.dataset.view==='plan') loadPlan();
 if(b.dataset.view==='history') $('#load-history').click();

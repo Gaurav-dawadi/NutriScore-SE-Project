@@ -160,6 +160,9 @@ main{
 .hidden{
   display:none!important}
 
+.auth-hidden{
+  display:none!important}
+
 .role-hidden{
   display:none!important}
 

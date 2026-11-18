@@ -823,9 +823,3 @@ def model_info():
         "training_data": "Starter examples in data/scoring_training_examples.csv",
         "notice": "Starter scores are for demonstrating the workflow. Replace the example labels with reviewed data before relying on the model.",
     }
-
-
-def get_user_list():
-    with database() as db:
-        rows = db.execute("SELECT * FROM issue_reports ORDER BY created_at DESC LIMIT 200").fetchall()
-    return {"reports": [row_dict(row) for row in rows]}

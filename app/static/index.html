@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NutriScore — Meal Nutrition Estimator</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/style.css?v=20261118-2">
 </head>
 <body>
   <header class="topbar">
@@ -45,10 +45,10 @@
     </section>
     <nav class="tabs" aria-label="Application sections">
       <button class="tab active" data-view="restaurants">Restaurant meals</button>
-      <button class="tab diner-only" data-view="builder">Build a meal</button>
-      <button class="tab diner-only" data-view="plan">Daily plan</button>
-      <button class="tab diner-only" data-view="history">History</button>
-      <button class="tab" data-view="profile">Goals</button>
+      <button class="tab diner-only requires-login auth-hidden" data-view="builder">Build a meal</button>
+      <button class="tab diner-only requires-login auth-hidden" data-view="plan">Daily plan</button>
+      <button class="tab diner-only requires-login auth-hidden" data-view="history">History</button>
+      <button class="tab requires-login auth-hidden" data-view="profile">Goals</button>
       <button class="tab role-tab hidden" data-view="partner">Restaurant partner</button>
       <button class="tab role-tab hidden" data-view="admin">Admin</button>
     </nav>
@@ -70,15 +70,15 @@
       <div class="actions"><button id="calculate">Estimate nutrition and score</button><input id="meal-title" placeholder="Meal name"><button id="log-home" class="secondary">Add to daily plan</button><button id="save-recipe" class="secondary">Save recipe</button></div>
       <div id="meal-result"></div>
     </section>
-    <section id="plan" class="view panel hidden diner-only"><p class="eyebrow">DAILY PLAN</p><h2>Plan and record your meals</h2>
+    <section id="plan" class="view panel hidden diner-only requires-login auth-hidden"><p class="eyebrow">DAILY PLAN</p><h2>Plan and record your meals</h2>
       <p>Adding a meal marks it as planned. Mark it eaten or not eaten when the day is over. Only eaten meals count toward daily calories.</p>
       <div class="actions"><label>Day<input id="plan-date" type="date"></label><label>Servings planned<input id="planned-servings" type="number" min="0.1" max="20" step="0.1" value="1"></label><button id="load-plan">Show this day</button></div>
       <label class="repeat-choice"><input id="repeat-daily" type="checkbox" checked> Repeat meals I add every day until I stop them</label>
       <p class="muted">Each new day starts as planned, so you can make a fresh eaten or not eaten choice.</p>
       <div id="day-summary" class="result"></div><div id="plan-results" class="cards"></div>
     </section>
-    <section id="history" class="view panel hidden diner-only"><p class="eyebrow">YOUR TRACKER</p><h2>History through yesterday</h2><p>Each day shows meals marked eaten and meals marked not eaten.</p><div class="actions"><button id="load-history">Refresh history</button><button id="load-summary" class="secondary">Weekly summary</button></div><div id="summary"></div><div id="history-results"></div></section>
-    <section id="profile" class="view panel hidden"><p class="eyebrow">PERSONALIZE</p><h2>Nutrition goals</h2><p>Goal adjustments are simple and shown with the food score.</p>
+    <section id="history" class="view panel hidden diner-only requires-login auth-hidden"><p class="eyebrow">YOUR TRACKER</p><h2>History through yesterday</h2><p>Each day shows meals marked eaten and meals marked not eaten.</p><div class="actions"><button id="load-history">Refresh history</button><button id="load-summary" class="secondary">Weekly summary</button></div><div id="summary"></div><div id="history-results"></div></section>
+    <section id="profile" class="view panel hidden requires-login auth-hidden"><p class="eyebrow">PERSONALIZE</p><h2>Nutrition goals</h2><p>Goal adjustments are simple and shown with the food score.</p>
       <form id="profile-form"><label>Display name<input name="display_name"></label>
       <div class="checks">
         <label><input type="checkbox" value="low_sodium"> Lower sodium</label><label><input type="checkbox" value="high_protein"> Higher protein</label>
@@ -99,5 +99,5 @@
     <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=20261118-2"></script>
 </body></html>
