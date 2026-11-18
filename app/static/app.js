@@ -33,7 +33,7 @@ function card(item, title, subtitle) {
   const status=isPartner && item.status
     ? '<div class="status-pill status-'+esc(item.status)+'">'+esc(item.status)+'</div>'
     : '';
-  const planButton=item.id && (!me || me.role==='diner')
+  const planButton=item.id && me && me.role==='diner'
     ? '<button class="log-restaurant" data-id="'+item.id+'" data-name="'+esc(item.name)+'">Add to daily plan</button>'
     : '';
 
@@ -63,7 +63,7 @@ async function refreshMe() {
   document.querySelectorAll('.requires-login').forEach(element => {
     element.classList.toggle('auth-hidden', !me);
   });
-  document.querySelectorAll('.role-tab').forEach(t=>t.classList.toggle('hidden',!me||(t.dataset.view==='partner'&&me.role!=='partner')||(t.dataset.view==='admin')));
+  document.querySelectorAll('.role-tab').forEach(t=>t.classList.toggle('hidden',!me||(t.dataset.view==='partner'&&me.role!=='partner')||(t.dataset.view==='admin'&&me.role!=='admin')));
   document.querySelectorAll('.diner-only').forEach(section=>section.classList.toggle('role-hidden',!!me&&me.role!=='diner'));
 
   const activeTab = document.querySelector('.tab.active');
@@ -87,6 +87,17 @@ function needLogin() { if(!me){notice('Sign in to use this feature.');
 return false;
 }return true;
  }
+function needDiner() {
+  if (!me) {
+    notice('Sign in with a diner account to add meals to your daily plan.');
+    return false;
+  }
+  if (me.role !== 'diner') {
+    notice('Only diner accounts can add meals to a daily plan.');
+    return false;
+  }
+  return true;
+}
 async function loadIngredients() { const d=await api('/api/ingredients');
  ingredients=d.ingredients;
  $('#ingredient-select').innerHTML=ingredients.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.category)+')</option>').join('');
@@ -159,7 +170,7 @@ try{await loadMenu(new FormData(e.currentTarget).get('search'));
 }});
 
 $('#menu-results').addEventListener('click',async e=>{const b=e.target.closest('.log-restaurant');
-if(!b||!needLogin())return;
+if(!b||!needDiner())return;
 try{await api('/api/logged-meals',post({source_type:'restaurant',meal_type:$('#meal-type').value,title:b.dataset.name,menu_item_id:Number(b.dataset.id),planned_for:selectedPlanDate(),consumed_servings:Number($('#planned-servings').value||1),repeat_daily:$('#repeat-daily').checked}));
 notice('Meal added to the daily plan.');
 await loadPlan();
@@ -183,7 +194,7 @@ $('#calculate').addEventListener('click',async()=>{try{await calculate();
 }catch(x){notice(x.message);
 }});
 
-$('#log-home').addEventListener('click',async()=>{if(!needLogin())return;
+$('#log-home').addEventListener('click',async()=>{if(!needDiner())return;
 try{await calculate();
 const title=$('#meal-title').value.trim();
 if(!title)return notice('Enter a meal name.');
