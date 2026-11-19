@@ -2,7 +2,8 @@ const $ = (s) => document.querySelector(s);
 
 const fields = {calories:'Calories', protein_g:'Protein (g)', carbohydrates_g:'Carbs (g)', fat_g:'Fat (g)', sugar_g:'Sugar (g)', sodium_mg:'Sodium (mg)'};
 
-let me = null, ingredients = [], picked = [];
+let me = null, ingredients = [], picked = [], authPanelOpen = false;
+let activeSlide = 0, carouselTimer = null;
 
 async function api(path, options = {}) {
   const r = await fetch(path, {credentials:'same-origin', ...options});
@@ -56,15 +57,24 @@ async function loadMenu(search) { const d=await api('/api/menu-items?search='+en
  const emptyMessage=me&&me.role==='partner'
    ?'No menu items have been submitted by this restaurant yet.'
    :'No menu items found.';
- $('#menu-results').innerHTML=d.menu_items.length?d.menu_items.map(x=>card(x)).join(''):'<p class="muted">'+emptyMessage+'</p>';
+ const rendered=d.menu_items.length?d.menu_items.map(x=>card(x)).join(''):'<p class="muted">'+emptyMessage+'</p>';
+ $('#menu-results').innerHTML=rendered;
+ $('#guest-restaurant-results').innerHTML=d.menu_items.length?rendered:'<p class="muted">No restaurant meals are available yet.</p>';
  }
 async function refreshMe() {
   const d=await api('/api/me');
+ const wasSignedIn=!!me;
  me=d.user;
- $('#account').textContent=me?me.display_name+' · '+me.role:'Browsing as a guest';
+ $('#account').textContent=me?me.display_name:'';
+ $('#account').classList.toggle('hidden',!me);
 
-  $('#auth-panel').classList.toggle('hidden',!!me);
+  $('#nav-login').classList.toggle('hidden',!!me);
+ $('#nav-signup').classList.toggle('hidden',!!me);
  $('#logout').classList.toggle('hidden',!me);
+ $('#auth-panel').classList.toggle('hidden',!!me||!authPanelOpen);
+ $('#guest-home').classList.toggle('hidden',!!me);
+ $('#app-tabs').classList.toggle('hidden',!me);
+ $('#app-footer').classList.toggle('hidden',!me);
 
   document.querySelectorAll('.requires-login').forEach(element => {
     element.classList.toggle('auth-hidden', !me);
@@ -72,10 +82,12 @@ async function refreshMe() {
   document.querySelectorAll('.role-tab').forEach(t=>t.classList.toggle('hidden',!me||(t.dataset.view==='partner'&&me.role!=='partner')||(t.dataset.view==='admin'&&me.role!=='admin')));
   document.querySelectorAll('.diner-only').forEach(section=>section.classList.toggle('role-hidden',!!me&&me.role!=='diner'));
 
-  const activeTab = document.querySelector('.tab.active');
-  if (!me && activeTab && activeTab.classList.contains('requires-login')) {
-    document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.view === 'restaurants'));
-    document.querySelectorAll('.view').forEach(view => view.classList.toggle('hidden', view.id !== 'restaurants'));
+  if (!me) {
+    document.querySelectorAll('.view').forEach(view => view.classList.add('hidden'));
+    startCarousel();
+  } else if (!wasSignedIn) {
+    if(carouselTimer){clearInterval(carouselTimer);carouselTimer=null;}
+    showView('restaurants');
   }
 
   if(me&&me.role==='diner') {
@@ -109,6 +121,35 @@ function showView(viewName) {
   if (!selectedTab) return;
   document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab === selectedTab));
   document.querySelectorAll('.view').forEach(view => view.classList.toggle('hidden', view.id !== viewName));
+}
+function openAuth(mode) {
+  authPanelOpen=true;
+  $('#auth-panel').classList.remove('hidden');
+  $('#diner-signup').open=mode==='signup';
+  $('#partner-signup').open=false;
+  $('#auth-panel').scrollIntoView({behavior:'smooth',block:'start'});
+  const target=mode==='signup'?'#register-form input[name=display_name]':'#login-form input[name=email]';
+  setTimeout(()=>$(target).focus({preventScroll:true}),180);
+}
+function setCarouselSlide(index) {
+  const slides=[...document.querySelectorAll('.carousel-slide')];
+  const dots=[...document.querySelectorAll('.carousel-dot')];
+  if(!slides.length)return;
+  activeSlide=(index+slides.length)%slides.length;
+  slides.forEach((slide,i)=>{
+    slide.classList.toggle('active',i===activeSlide);
+    slide.setAttribute('aria-hidden',i===activeSlide?'false':'true');
+  });
+  dots.forEach((dot,i)=>{
+    dot.classList.toggle('active',i===activeSlide);
+    dot.setAttribute('aria-current',i===activeSlide?'true':'false');
+  });
+}
+function startCarousel() {
+  if(carouselTimer)clearInterval(carouselTimer);
+  carouselTimer=null;
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  carouselTimer=setInterval(()=>setCarouselSlide(activeSlide+1),6500);
 }
 async function loadIngredients() { const d=await api('/api/ingredients');
  ingredients=d.ingredients;
@@ -181,6 +222,30 @@ try{await loadMenu(new FormData(e.currentTarget).get('search'));
 }catch(x){notice(x.message);
 }});
 
+$('#nav-login').addEventListener('click',()=>openAuth('login'));
+$('#nav-signup').addEventListener('click',()=>openAuth('signup'));
+$('#auth-close').addEventListener('click',()=>{authPanelOpen=false;$('#auth-panel').classList.add('hidden');});
+document.querySelectorAll('[data-open-auth]').forEach(button=>button.addEventListener('click',()=>openAuth(button.dataset.openAuth)));
+
+$('#carousel-prev').addEventListener('click',()=>{setCarouselSlide(activeSlide-1);startCarousel();});
+$('#carousel-next').addEventListener('click',()=>{setCarouselSlide(activeSlide+1);startCarousel();});
+$('#carousel-dots').addEventListener('click',event=>{
+  const dot=event.target.closest('[data-slide-to]');
+  if(!dot)return;
+  setCarouselSlide(Number(dot.dataset.slideTo));
+  startCarousel();
+});
+$('.carousel').addEventListener('mouseenter',()=>{if(carouselTimer){clearInterval(carouselTimer);carouselTimer=null;}});
+$('.carousel').addEventListener('mouseleave',()=>{if(!me)startCarousel();});
+$('.carousel').addEventListener('focusin',()=>{if(carouselTimer){clearInterval(carouselTimer);carouselTimer=null;}});
+$('.carousel').addEventListener('focusout',event=>{if(!me&&!$('.carousel').contains(event.relatedTarget))startCarousel();});
+
+$('#newsletter-form').addEventListener('submit',event=>{
+  event.preventDefault();
+  event.currentTarget.reset();
+  notice('Thanks! Newsletter sign-up is a demo and your email was not saved.');
+});
+
 $('#menu-results').addEventListener('click',async e=>{const b=e.target.closest('.log-restaurant');
 if(!b||!needDiner())return;
 try{await api('/api/logged-meals',post({source_type:'restaurant',meal_type:$('#meal-type').value,title:b.dataset.name,menu_item_id:Number(b.dataset.id),planned_for:selectedPlanDate(),consumed_servings:Number($('#planned-servings').value||1),repeat_daily:$('#repeat-daily').checked}));
@@ -226,6 +291,7 @@ notice('Recipe saved.');
 
 $('#login-form').addEventListener('submit',async e=>{e.preventDefault();
 try{await api('/api/auth/login',post(Object.fromEntries(new FormData(e.currentTarget))));
+authPanelOpen=false;
 await refreshMe();
 notice('Signed in.');
 }catch(x){notice(x.message);
@@ -233,6 +299,7 @@ notice('Signed in.');
 
 $('#register-form').addEventListener('submit',async e=>{e.preventDefault();
 try{await api('/api/auth/register',post(Object.fromEntries(new FormData(e.currentTarget))));
+authPanelOpen=false;
 await refreshMe();
 notice('Account created.');
 }catch(x){notice(x.message);
@@ -240,12 +307,14 @@ notice('Account created.');
 
 $('#partner-register-form').addEventListener('submit',async e=>{e.preventDefault();
 try{await api('/api/auth/register-partner',post(Object.fromEntries(new FormData(e.currentTarget))));
+authPanelOpen=false;
 await refreshMe();
 notice('Partner account created.');
 }catch(x){notice(x.message);
 }});
 
 $('#logout').addEventListener('click',async()=>{try{await api('/api/auth/logout',{method:'POST'});
+authPanelOpen=false;
 await refreshMe();
 notice('Signed out.');
 }catch(x){notice(x.message);
