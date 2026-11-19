@@ -850,13 +850,21 @@ footer.landing-footer{
   max-width:1120px;
   margin:28px auto 56px}
 
-.detail-topbar .back-link{
-  margin-left:auto;
+.back-link{
+  display:inline-flex;
+  align-items:center;
+  justify-self:start;
+  margin-bottom:12px;
   border-radius:9px;
   padding:10px 14px;
+  background:#edf3ef;
   color:#345b48;
   text-decoration:none;
   font-weight:650}
+
+.back-link:hover{background:#deebe2}
+
+.meal-detail-left{min-width:0}
 
 .meal-detail-layout{
   display:grid;

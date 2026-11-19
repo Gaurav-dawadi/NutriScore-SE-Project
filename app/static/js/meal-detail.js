@@ -1,4 +1,4 @@
-import {api, esc, localDate, notice, post} from './core.js';
+import {$, api, esc, localDate, notice, post} from './core.js';
 
 const fields = [
   ['calories', 'Calories', 'kcal', 0],
@@ -28,6 +28,14 @@ function mapSection(location, restaurantName) {
     '<a class="directions-link" href="' + directionsUrl + '" target="_blank" rel="noopener noreferrer">Open directions in Google Maps ↗</a>';
 }
 
+function renderPartner(partner, restaurantName) {
+  const location = partner?.location || '';
+  return '<section class="partner-detail"><p class="eyebrow">ABOUT THE RESTAURANT</p><h2>' +
+    esc(restaurantName) + '</h2><p>' + esc(partner?.about || 'Restaurant information has not been added yet.') +
+    '</p><h3>Location</h3><p>' + esc(location || 'Restaurant location has not been added yet.') +
+    '</p>' + mapSection(location, restaurantName) + '</section>';
+}
+
 function renderMeal(meal, user) {
   const partner = meal.partner;
   const nutrition = meal.nutrition?.per_serving || {};
@@ -51,8 +59,8 @@ function renderMeal(meal, user) {
       : '<p class="detail-signin-note"><a href="/?auth=login">Sign in as a diner</a> to add this meal to your daily plan.</p>';
 
   const restaurantName = partner?.name || meal.restaurant_name || 'Restaurant';
-  const location = partner?.location || '';
-  return image +
+  return '<div class="meal-detail-left"><a class="back-link" href="/">← Back to meals</a>' + image +
+    renderPartner(partner, restaurantName) + '</div>' +
     '<div class="meal-detail-copy"><p class="eyebrow">RESTAURANT MEAL</p><h1>' + esc(meal.name) + '</h1>' +
     '<p class="detail-restaurant">' + esc(restaurantName) + ' · ' + esc(meal.category || 'Menu item') + '</p>' +
     '<div class="detail-rating"><span class="detail-grade">' + esc(rating.grade || '—') + '</span>' +
@@ -63,14 +71,44 @@ function renderMeal(meal, user) {
     '<section class="detail-section"><h2>Nutrition per serving</h2><div class="detail-nutrients">' + nutrientRows(nutrition) + '</div></section>' +
     '<section class="detail-section"><h2>How this score was estimated</h2>' + factorContent + '</section>' +
     planning +
-    '<section class="partner-detail"><p class="eyebrow">ABOUT THE RESTAURANT</p><h2>' + esc(restaurantName) + '</h2>' +
-    '<p>' + esc(partner?.about || 'Restaurant information has not been added yet.') + '</p>' +
-    '<h3>Location</h3><p>' + esc(location || 'Restaurant location has not been added yet.') + '</p>' +
-    mapSection(location, restaurantName) + '</section>' +
     '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
 }
 
+async function loadSharedChrome() {
+  const [headerResponse, footerResponse] = await Promise.all([
+    fetch('/static/components/topbar.html'),
+    fetch('/static/components/landing-footer.html')
+  ]);
+  if (!headerResponse.ok || !footerResponse.ok) throw new Error('Could not load the page header or footer.');
+  $('#topbar-mount').innerHTML = await headerResponse.text();
+  $('#landing-footer-mount').innerHTML = await footerResponse.text();
+
+  const account = await api('/api/me').catch(() => ({user: null}));
+  $('#account').textContent = account.user?.display_name || '';
+  $('#account').classList.toggle('hidden', !account.user);
+  $('#nav-login').classList.toggle('hidden', !!account.user);
+  $('#nav-signup').classList.toggle('hidden', !!account.user);
+  $('#logout').classList.toggle('hidden', !account.user);
+  $('#nav-login').addEventListener('click', () => { window.location.href = '/?auth=login'; });
+  $('#nav-signup').addEventListener('click', () => { window.location.href = '/?auth=signup'; });
+  $('#logout').addEventListener('click', async () => {
+    try {
+      await api('/api/auth/logout', {method: 'POST'});
+      window.location.reload();
+    } catch (error) { notice(error.message); }
+  });
+  document.querySelectorAll('[data-open-auth="signup"]').forEach(button => {
+    button.addEventListener('click', () => { window.location.href = '/?auth=signup'; });
+  });
+  $('#newsletter-form').addEventListener('submit', event => {
+    event.preventDefault();
+    event.currentTarget.reset();
+    notice('Thanks! Newsletter sign-up is a demo and your email was not saved.');
+  });
+}
+
 async function initMealDetail() {
+  await loadSharedChrome();
   const id = Number(window.location.pathname.split('/').filter(Boolean).pop());
   if (!Number.isInteger(id) || id < 1) throw new Error('This meal link is not valid.');
   const [meal, account] = await Promise.all([
