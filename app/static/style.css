@@ -433,7 +433,13 @@ main{
 
 .tab.active{
   background:#e3f2e8;
-  color:#19603f}
+  color:#19603f;
+  font-weight:750}
+
+.admin-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 20px}
+.admin-tab{background:#edf3ef;color:#345b48}
+.admin-tab.active{background:#23764f;color:#fff;font-weight:750}
+.admin-tab:focus-visible{outline:3px solid #9bd8b2;outline-offset:2px}
 
 .hidden{
   display:none!important}

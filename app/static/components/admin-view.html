@@ -1,6 +1,13 @@
 <section id="admin" class="view panel hidden"><p class="eyebrow">ADMINISTRATION</p><h2>Review and manage</h2>
-      <div class="actions"><button id="pending-load">Load menu submissions</button><button id="users-load" class="secondary">Load users</button><button id="reports-load" class="secondary">Load issue reports</button></div>
-      <div id="admin-results"></div>
-      <h3>Import ingredient data</h3><p>CSV columns: name, category, calories, protein_g, carbohydrates_g, fat_g, sugar_g, sodium_mg, vegetarian, source.</p>
-      <form id="ingredient-import"><input type="file" name="file" accept=".csv" required><button>Import CSV</button></form>
+      <div class="admin-tabs" role="tablist" aria-label="Admin sections">
+        <button id="pending-load" class="admin-tab active" type="button" role="tab" aria-selected="true" aria-controls="admin-results-panel" data-admin-panel="results">Menu submissions</button>
+        <button id="users-load" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-results-panel" data-admin-panel="results">Users</button>
+        <button id="reports-load" class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-results-panel" data-admin-panel="results">Issue reports</button>
+        <button class="admin-tab" type="button" role="tab" aria-selected="false" aria-controls="admin-import-panel" data-admin-panel="import">Import ingredient data</button>
+      </div>
+      <section id="admin-results-panel" role="tabpanel"><div id="admin-results"></div></section>
+      <section id="admin-import-panel" class="hidden" role="tabpanel" aria-label="Import ingredient data">
+        <h3>Import ingredient data</h3><p>CSV columns: name, category, calories, protein_g, carbohydrates_g, fat_g, sugar_g, sodium_mg, vegetarian, source.</p>
+        <form id="ingredient-import"><input type="file" name="file" accept=".csv" required><button>Import CSV</button></form>
+      </section>
     </section>

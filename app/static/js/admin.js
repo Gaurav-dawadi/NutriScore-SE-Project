@@ -1,7 +1,18 @@
-import {$, api, esc, notice, post} from './core.js?v=20261119-4';
-import {loadIngredients} from './builder.js?v=20261119-4';
+import {$, api, esc, notice, post} from './core.js?v=20261119-5';
+import {loadIngredients} from './builder.js?v=20261119-5';
 
 export function initAdmin() {
+  const selectPanel = selected => {
+    document.querySelectorAll('.admin-tab').forEach(tab => {
+      const active = tab === selected;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+    $('#admin-results-panel').classList.toggle('hidden', selected.dataset.adminPanel !== 'results');
+    $('#admin-import-panel').classList.toggle('hidden', selected.dataset.adminPanel !== 'import');
+  };
+  document.querySelectorAll('.admin-tab').forEach(tab => tab.addEventListener('click', () => selectPanel(tab)));
+
   $('#pending-load').addEventListener('click', async () => {
     try {
       const data = await api('/api/admin/menu-items/pending');
