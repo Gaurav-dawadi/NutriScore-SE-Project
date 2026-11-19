@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import audit, database, init_db, now_text, public_user, row_dict
+from app.meal_vision import MealVisionError, identify_meal
 from app.nutrition import NUTRIENT_FIELDS, calculate_totals, nutrition_from_item
 from app.scoring import rate_food
 from app.security import hash_password, new_session_token, token_hash, verify_password
@@ -368,6 +369,36 @@ def calculate(body: dict, request: Request):
         raise HTTPException(status_code=400, detail="Servings must be between 1 and 50.")
     with database() as db:
         return compute_meal(db, body.get("ingredients", []), servings, goals_for(user))
+
+
+@app.post("/api/scan-meal")
+async def scan_meal_photo(file: UploadFile = File(...), user=Depends(require_diner)):
+    """Identify visible food components; diner confirms ingredients and amounts."""
+    mime_type = file.content_type or ""
+    if mime_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(status_code=400, detail="Upload a JPG, PNG, or WebP meal photo.")
+    image_bytes = await file.read(2 * 1024 * 1024 + 1)
+    if len(image_bytes) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Meal photos must be 2 MB or smaller.")
+    signature_is_valid = (
+        image_bytes.startswith(b"\xff\xd8\xff") if mime_type == "image/jpeg" else
+        image_bytes.startswith(b"\x89PNG\r\n\x1a\n") if mime_type == "image/png" else
+        image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP"
+    )
+    if not signature_is_valid:
+        raise HTTPException(status_code=400, detail="The selected file does not match its image type.")
+    with database() as db:
+        rows = db.execute("SELECT id,name FROM ingredients ORDER BY name LIMIT 300").fetchall()
+    by_name = {row["name"].strip().casefold(): row["id"] for row in rows}
+    try:
+        analysis = identify_meal(image_bytes, mime_type, [row["name"] for row in rows])
+    except MealVisionError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+    analysis["items"] = [{
+        **item,
+        "ingredient_id": by_name.get(item["catalog_ingredient"].casefold()),
+    } for item in analysis["items"]]
+    return analysis
 
 
 @app.get("/api/menu-items")

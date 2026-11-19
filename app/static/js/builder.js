@@ -1,6 +1,6 @@
-import {$, api, esc, needDiner, needLogin, notice, post, selectedPlanDate, state} from './core.js?v=20261119-9';
-import {card} from './meal-card.js?v=20261119-9';
-import {loadPlan} from './plan.js?v=20261119-9';
+import {$, api, esc, needDiner, needLogin, notice, post, selectedPlanDate, state} from './core.js?v=20261119-10';
+import {card} from './meal-card.js?v=20261119-10';
+import {loadPlan} from './plan.js?v=20261119-10';
 
 export async function loadIngredients() {
   const data = await api('/api/ingredients');

@@ -1,9 +1,9 @@
-import {$, api, notice, post, showView, state} from './core.js?v=20261119-9';
-import {loadMenu} from './menu.js?v=20261119-9';
-import {loadPlan} from './plan.js?v=20261119-9';
-import {loadProfile} from './profile.js?v=20261119-9';
-import {startCarousel} from './landing.js?v=20261119-9';
-import {loadPartnerProfile} from './partner.js?v=20261119-9';
+import {$, api, notice, post, showView, state} from './core.js?v=20261119-10';
+import {loadMenu} from './menu.js?v=20261119-10';
+import {loadPlan} from './plan.js?v=20261119-10';
+import {loadProfile} from './profile.js?v=20261119-10';
+import {startCarousel} from './landing.js?v=20261119-10';
+import {loadPartnerProfile} from './partner.js?v=20261119-10';
 
 export async function refreshMe() {
   const data = await api('/api/me');

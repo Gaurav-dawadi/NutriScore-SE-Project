@@ -1050,12 +1050,32 @@ button:disabled{opacity:.55;cursor:not-allowed}
 #profile-form textarea,#meal-description{min-height:100px;width:100%}
 .grid-form textarea[name=description]{grid-column:1/-1;min-height:96px}
 
+.scan-privacy{max-width:760px;margin:0 0 16px}
+.scan-upload{max-width:620px;margin:18px 0 12px}
+#scan-photo-preview{display:block;margin:12px 0 16px;max-width:min(100%,480px);max-height:360px}
+.scan-review{margin-top:24px;padding:22px;border:1px solid #e2e9e3;border-radius:14px;background:#f8faf8}
+.scan-review-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.scan-review-heading h3{margin:0 0 12px;color:#284d3b}
+.scan-review-heading p{margin:0 0 12px}
+.scan-review>label,.scan-food-row label{display:grid;gap:6px;color:#52665e;font-size:13px}
+.scan-meal-controls{margin:14px 0}
+.scan-items{display:grid;gap:10px;margin-top:14px}
+.scan-food-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1.4fr) minmax(110px,.6fr) auto;align-items:end;gap:10px;padding:12px;border:1px solid #e2e9e3;border-radius:12px;background:white}
+.scan-food-label{display:grid;gap:4px;overflow-wrap:anywhere}
+.scan-food-label b{color:#294b3b}
+.scan-actions{margin-top:16px}
+.scan-estimate-note{margin:12px 0 0;color:#66776f;font-size:13px}
+
 @media(min-width:701px) and (max-width:980px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
 @media(max-width:760px){
   .cards{grid-template-columns:1fr}
+  .scan-review{padding:16px}
+  .scan-food-row{grid-template-columns:1fr 1fr}
+  .scan-food-label{grid-column:1/-1}
+  .scan-food-row .remove-scan-item{justify-self:start}
   .meal-detail-layout{grid-template-columns:1fr;padding:18px;gap:20px}
   .detail-food-image,.detail-food-placeholder{min-height:220px;max-height:320px}
   .detail-plan-form{grid-template-columns:1fr}

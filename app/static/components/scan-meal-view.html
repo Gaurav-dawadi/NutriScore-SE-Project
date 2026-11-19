@@ -1,0 +1,28 @@
+<section id="scan" class="view panel hidden diner-only requires-login auth-hidden">
+  <p class="eyebrow">PHOTO ASSIST</p>
+  <h2>Scan a meal</h2>
+  <p>Take a photo to get suggested foods and portion sizes. Review the suggestions before calculating nutrition.</p>
+  <p class="muted scan-privacy">The photo is sent to the configured image-analysis service for this scan and is not saved by NutriScore.</p>
+  <label class="image-upload scan-upload">
+    <span>Take a meal photo or choose an image</span>
+    <input id="scan-photo" type="file" accept="image/jpeg,image/png,image/webp" capture="environment">
+    <small>JPG, PNG, or WebP; up to 2 MB.</small>
+  </label>
+  <img id="scan-photo-preview" class="image-preview hidden" alt="Meal photo selected for scanning">
+  <button id="analyze-meal" type="button">Identify foods in photo</button>
+  <div id="scan-review" class="scan-review hidden">
+    <div class="scan-review-heading"><h3>Review the suggestions</h3><p id="scan-note" class="muted"></p></div>
+    <label>Meal name<input id="scan-meal-name" maxlength="100" placeholder="Meal name"></label>
+    <div class="builder-controls scan-meal-controls">
+      <label>Meal type<select id="scan-meal-type"><option>breakfast</option><option>lunch</option><option>dinner</option><option selected>snack</option></select></label>
+      <label>Servings<input id="scan-servings" type="number" min="1" max="50" value="1"></label>
+    </div>
+    <div id="scan-items" class="scan-items"></div>
+    <div class="actions scan-actions">
+      <button id="add-scan-item" class="secondary" type="button">Add food</button>
+      <button id="calculate-scan" type="button">Calculate nutrients and score</button>
+      <button id="log-scan" class="secondary hidden" type="button">Add to daily plan</button>
+    </div>
+    <div id="scan-result"></div>
+  </div>
+</section>
