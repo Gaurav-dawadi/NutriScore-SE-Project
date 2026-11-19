@@ -1,5 +1,5 @@
-import {$, api, esc, notice, post} from './core.js';
-import {loadIngredients} from './builder.js';
+import {$, api, esc, notice, post} from './core.js?v=20261119-3';
+import {loadIngredients} from './builder.js?v=20261119-3';
 
 export function initAdmin() {
   $('#pending-load').addEventListener('click', async () => {

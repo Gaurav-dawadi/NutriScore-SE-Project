@@ -1005,14 +1005,6 @@ footer.landing-footer{
 .directions-link{display:inline-block;margin-top:10px;text-decoration:none}
 .detail-disclaimer{color:#77887f;font-size:13px}
 
-.partner-profile-panel{
-  margin:20px 0 24px;
-  padding:20px;
-  border:1px solid #e1e9e2;
-  border-radius:14px;
-  background:#f7f9f7}
-
-.partner-profile-panel h3{margin-top:0}
 .partner-profile-form{display:grid;gap:12px;max-width:760px}
 .partner-profile-form textarea{width:100%}
 .partner-signup-field{display:grid;gap:6px;min-width:min(100%,280px);color:#53685e;font-size:14px}

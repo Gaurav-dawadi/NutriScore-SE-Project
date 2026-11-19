@@ -1,4 +1,4 @@
-import {$, api, card, esc, localDate, needLogin, notice, nutritionTotals} from './core.js';
+import {$, api, card, esc, localDate, needLogin, notice, nutritionTotals} from './core.js?v=20261119-3';
 
 export function initHistory() {
   $('#load-history').addEventListener('click', async () => {

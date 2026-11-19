@@ -1,4 +1,4 @@
-import {$, api, card, esc, needLogin, notice, nutritionTotals} from './core.js';
+import {$, api, card, esc, needLogin, notice, nutritionTotals} from './core.js?v=20261119-3';
 
 export async function loadPlan() {
   if (!needLogin()) return;

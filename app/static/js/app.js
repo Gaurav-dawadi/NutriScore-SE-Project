@@ -1,14 +1,14 @@
-import {$, localDate, notice} from './core.js';
-import {initAuth, openAuth, refreshMe} from './auth.js';
-import {initLanding} from './landing.js';
-import {initMenu} from './menu.js';
-import {initBuilder, loadIngredients} from './builder.js';
-import {initPlan} from './plan.js';
-import {initHistory} from './history.js';
-import {initProfile} from './profile.js';
-import {initPartner} from './partner.js';
-import {initAdmin} from './admin.js';
-import {initNavigation} from './navigation.js';
+import {$, localDate, notice} from './core.js?v=20261119-3';
+import {initAuth, openAuth, refreshMe} from './auth.js?v=20261119-3';
+import {initLanding} from './landing.js?v=20261119-3';
+import {initMenu} from './menu.js?v=20261119-3';
+import {initBuilder, loadIngredients} from './builder.js?v=20261119-3';
+import {initPlan} from './plan.js?v=20261119-3';
+import {initHistory} from './history.js?v=20261119-3';
+import {initProfile} from './profile.js?v=20261119-3';
+import {initPartner, initPartnerProfile} from './partner.js?v=20261119-3';
+import {initAdmin} from './admin.js?v=20261119-3';
+import {initNavigation} from './navigation.js?v=20261119-3';
 
 const components = [
   ['topbar-mount', 'topbar.html'],
@@ -21,6 +21,7 @@ const components = [
   ['history-view-mount', 'history-view.html'],
   ['profile-view-mount', 'profile-view.html'],
   ['partner-view-mount', 'partner-view.html'],
+  ['partner-profile-view-mount', 'partner-profile-view.html'],
   ['admin-view-mount', 'admin-view.html'],
   ['app-footer-mount', 'app-footer.html']
 ];
@@ -33,7 +34,7 @@ const landingComponents = [
 
 async function mountComponents(items) {
   await Promise.all(items.map(async ([mountId, filename]) => {
-    const response = await fetch('/static/components/' + filename);
+    const response = await fetch('/static/components/' + filename + '?v=20261119-3');
     if (!response.ok) throw new Error('Could not load page component: ' + filename);
     document.getElementById(mountId).innerHTML = await response.text();
   }));
@@ -51,6 +52,7 @@ async function startApp() {
     initHistory();
     initProfile();
     initPartner();
+    initPartnerProfile();
     initAdmin();
     initNavigation();
     $('#plan-date').value = localDate(new Date());

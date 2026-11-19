@@ -237,12 +237,8 @@ def register_partner(body: dict, response: Response):
     email = str(body.get("email", "")).strip().lower()
     name = str(body.get("display_name", "")).strip()
     password = str(body.get("password", ""))
-    about = str(body.get("about", "")).strip()
-    location = str(body.get("location", "")).strip()
     if not email or "@" not in email or not name or len(password) < 8:
         raise HTTPException(status_code=400, detail="Enter a valid email, restaurant name, and password with at least 8 characters.")
-    if not about or len(about) > 1200 or not location or len(location) > 300:
-        raise HTTPException(status_code=400, detail="Enter a restaurant description and location (up to 1,200 and 300 characters).")
     with database() as db:
         if db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone():
             raise HTTPException(status_code=409, detail="That email is already registered.")
@@ -251,10 +247,6 @@ def register_partner(body: dict, response: Response):
             (email, name, hash_password(password), "partner", "active", now_text()),
         )
         user_id = cursor.lastrowid
-        db.execute(
-            "INSERT INTO partner_profiles(user_id,about,location,updated_at) VALUES(?,?,?,?)",
-            (user_id, about, location, now_text()),
-        )
         audit(db, user_id, "register", "user", user_id, "Partner account created")
     set_session(response, user_id)
     return {"user": {"id": user_id, "email": email, "display_name": name, "role": "partner", "goals": []}}

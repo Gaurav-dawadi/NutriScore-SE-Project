@@ -1,14 +1,18 @@
-import {$, api, notice, post, showView, state} from './core.js';
-import {loadMenu} from './menu.js';
-import {loadPlan} from './plan.js';
-import {loadProfile} from './profile.js';
-import {startCarousel} from './landing.js';
-import {loadPartnerProfile} from './partner.js';
+import {$, api, notice, post, showView, state} from './core.js?v=20261119-3';
+import {loadMenu} from './menu.js?v=20261119-3';
+import {loadPlan} from './plan.js?v=20261119-3';
+import {loadProfile} from './profile.js?v=20261119-3';
+import {startCarousel} from './landing.js?v=20261119-3';
+import {loadPartnerProfile} from './partner.js?v=20261119-3';
 
 export async function refreshMe() {
   const data = await api('/api/me');
   const wasSignedIn = !!state.me;
   state.me = data.user;
+  let partnerProfileComplete = true;
+  if (state.me && state.me.role === 'partner') {
+    partnerProfileComplete = await loadPartnerProfile();
+  }
   $('#account').textContent = state.me ? state.me.display_name : '';
   $('#account').classList.toggle('hidden', !state.me);
   $('#nav-login').classList.toggle('hidden', !!state.me);
@@ -24,27 +28,35 @@ export async function refreshMe() {
   });
   document.querySelectorAll('.role-tab').forEach(tab => {
     tab.classList.toggle('hidden', !state.me ||
-      (tab.dataset.view === 'partner' && state.me.role !== 'partner') ||
+      ((tab.dataset.view === 'partner' || tab.dataset.view === 'partner-profile') && state.me.role !== 'partner') ||
       (tab.dataset.view === 'admin' && state.me.role !== 'admin'));
   });
   document.querySelectorAll('.diner-only').forEach(element => {
     element.classList.toggle('role-hidden', !!state.me && state.me.role !== 'diner');
   });
+  document.querySelectorAll('.partner-only').forEach(element => {
+    element.classList.toggle('role-hidden', !state.me || state.me.role !== 'partner');
+  });
 
   if (!state.me) {
     document.querySelectorAll('.view').forEach(view => view.classList.add('hidden'));
     startCarousel();
-  } else if (!wasSignedIn) {
-    if (state.carouselTimer) clearInterval(state.carouselTimer);
-    state.carouselTimer = null;
-    showView('restaurants');
+  } else {
+    if (!wasSignedIn) {
+      if (state.carouselTimer) clearInterval(state.carouselTimer);
+      state.carouselTimer = null;
+    }
+    if (state.me.role === 'partner' && !partnerProfileComplete) {
+      showView('partner-profile');
+    } else if (!wasSignedIn) {
+      showView('restaurants');
+    }
   }
 
   if (state.me && state.me.role === 'diner') {
     await loadProfile();
     await loadPlan();
   }
-  if (state.me && state.me.role === 'partner') await loadPartnerProfile();
   await loadMenu();
 }
 
@@ -95,7 +107,8 @@ export function initAuth() {
       await api('/api/auth/register-partner', post(Object.fromEntries(new FormData(event.currentTarget))));
       state.authPanelOpen = false;
       await refreshMe();
-      notice('Partner account created.');
+      showView('partner-profile');
+      notice('Account created. Complete your restaurant profile before submitting menu items.');
     } catch (error) { notice(error.message); }
   });
 

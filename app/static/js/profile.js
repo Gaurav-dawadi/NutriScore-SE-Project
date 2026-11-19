@@ -1,4 +1,4 @@
-import {$, api, needLogin, notice, state} from './core.js';
+import {$, api, needLogin, notice, state} from './core.js?v=20261119-3';
 
 export async function loadProfile() {
   const data = await api('/api/profile');

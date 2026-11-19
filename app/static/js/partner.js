@@ -1,5 +1,5 @@
-import {$, api, esc, notice, post, showView, state} from './core.js';
-import {loadMenu} from './menu.js';
+import {$, api, notice, post, showView, state} from './core.js?v=20261119-3';
+import {loadMenu} from './menu.js?v=20261119-3';
 
 export async function loadPartnerProfile() {
   const data = await api('/api/partner/profile');
@@ -7,19 +7,13 @@ export async function loadPartnerProfile() {
   $('#partner-profile-form [name=about]').value = profile.about || '';
   $('#partner-profile-form [name=location]').value = profile.location || '';
   $('#partner-restaurant-name').textContent = data.display_name;
-  $('#partner-submit').disabled = !profile.about || !profile.location;
+  const complete = !!(profile.about?.trim() && profile.location?.trim());
+  $('#partner-submit').disabled = !complete;
+  $('#partner-profile-required').classList.toggle('hidden', complete);
+  return complete;
 }
 
-export function initPartner() {
-  const nutrientLabels = {
-    calories: 'Calories', protein_g: 'Protein g', carbohydrates_g: 'Carbohydrates g',
-    fat_g: 'Fat g', sugar_g: 'Sugar g', sodium_mg: 'Sodium mg'
-  };
-  $('.nutrient-inputs').innerHTML = Object.keys(nutrientLabels).map(key =>
-    '<input name="' + key + '" type="number" min="0" step="0.1" placeholder="' +
-    nutrientLabels[key] + ' per serving">'
-  ).join('');
-
+export function initPartnerProfile() {
   $('#partner-profile-form').addEventListener('submit', async event => {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -32,6 +26,17 @@ export function initPartner() {
       notice('Restaurant profile saved.');
     } catch (error) { notice(error.message); }
   });
+}
+
+export function initPartner() {
+  const nutrientLabels = {
+    calories: 'Calories', protein_g: 'Protein g', carbohydrates_g: 'Carbohydrates g',
+    fat_g: 'Fat g', sugar_g: 'Sugar g', sodium_mg: 'Sodium mg'
+  };
+  $('.nutrient-inputs').innerHTML = Object.keys(nutrientLabels).map(key =>
+    '<input name="' + key + '" type="number" min="0" step="0.1" placeholder="' +
+    nutrientLabels[key] + ' per serving">'
+  ).join('');
 
   $('#partner-form').addEventListener('submit', async event => {
     event.preventDefault();

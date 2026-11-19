@@ -1,14 +1,6 @@
 <section id="partner" class="view panel hidden"><p class="eyebrow">PARTNER PORTAL</p><h2>Submit a menu item</h2>
-      <section class="partner-profile-panel">
-        <h3>Restaurant profile</h3>
-        <p>This required description and address appear on your approved meal detail pages.</p>
-        <form id="partner-profile-form" class="partner-profile-form">
-          <label>About your restaurant<textarea name="about" maxlength="1200" required></textarea></label>
-          <label>Restaurant address or location<input name="location" maxlength="300" required></label>
-          <button>Save restaurant profile</button>
-        </form>
-      </section>
       <p>Add a dish to your restaurant’s menu. It appears in Restaurant meals as pending until an administrator approves it.</p>
+      <p id="partner-profile-required" class="profile-required hidden">Complete your restaurant profile once in the Restaurant profile tab before submitting meals.</p>
       <p class="muted">Submitting menu items as <b id="partner-restaurant-name">your restaurant</b>.</p>
       <form id="partner-form" class="grid-form"><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source"><textarea name="ingredients" placeholder="Ingredients, separated by commas" maxlength="2000" required></textarea>
       <label><input name="vegetarian" type="checkbox" checked> Vegetarian</label>
