@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NutriScore — Meal Nutrition Estimator</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261118-4">
+  <link rel="stylesheet" href="/static/style.css?v=20261118-5">
 </head>
 <body>
   <header class="topbar">
@@ -49,7 +49,7 @@
       <button class="tab diner-only requires-login auth-hidden" data-view="plan">Daily plan</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="history">History</button>
       <button class="tab requires-login auth-hidden" data-view="profile">Goals</button>
-      <button class="tab role-tab hidden" data-view="partner">Restaurant partner</button>
+      <button class="tab role-tab hidden" data-view="partner">Submit a menu item</button>
       <button class="tab role-tab hidden" data-view="admin">Admin</button>
     </nav>
     <section id="restaurants" class="view panel">
@@ -86,6 +86,7 @@
         <label><input type="checkbox" value="vegetarian"> Vegetarian</label>
       </div><button>Save goals</button></form></section>
     <section id="partner" class="view panel hidden"><p class="eyebrow">PARTNER PORTAL</p><h2>Submit a menu item</h2>
+      <p>Add a dish to your restaurant’s menu. It appears in Restaurant meals as pending until an administrator approves it.</p>
       <form id="partner-form" class="grid-form"><input name="restaurant_name" placeholder="Restaurant name" required><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source"><textarea name="ingredients" placeholder="Ingredients, separated by commas" maxlength="2000" required></textarea>
       <label><input name="vegetarian" type="checkbox" checked> Vegetarian</label>
       <label class="image-upload">Food photo (optional)<input id="partner-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, or WebP; up to 2 MB.</small></label>
@@ -101,5 +102,5 @@
     <!-- <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer> -->
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script src="/static/app.js?v=20261118-6"></script>
+  <script src="/static/app.js?v=20261118-7"></script>
 </body></html>
