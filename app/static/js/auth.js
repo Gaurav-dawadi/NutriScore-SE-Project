@@ -1,9 +1,9 @@
-import {$, api, notice, post, showView, state} from './core.js?v=20261119-3';
-import {loadMenu} from './menu.js?v=20261119-3';
-import {loadPlan} from './plan.js?v=20261119-3';
-import {loadProfile} from './profile.js?v=20261119-3';
-import {startCarousel} from './landing.js?v=20261119-3';
-import {loadPartnerProfile} from './partner.js?v=20261119-3';
+import {$, api, notice, post, showView, state} from './core.js?v=20261119-4';
+import {loadMenu} from './menu.js?v=20261119-4';
+import {loadPlan} from './plan.js?v=20261119-4';
+import {loadProfile} from './profile.js?v=20261119-4';
+import {startCarousel} from './landing.js?v=20261119-4';
+import {loadPartnerProfile} from './partner.js?v=20261119-4';
 
 export async function refreshMe() {
   const data = await api('/api/me');
@@ -97,7 +97,10 @@ export function initAuth() {
       await api('/api/auth/register', post(Object.fromEntries(new FormData(event.currentTarget))));
       state.authPanelOpen = false;
       await refreshMe();
-      notice('Account created.');
+      if (state.me?.role === 'diner') {
+        showView('profile');
+        notice('Account created. Add an About me to your profile if you plan to share homemade meals.');
+      } else notice('Account created.');
     } catch (error) { notice(error.message); }
   });
 

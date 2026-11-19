@@ -55,6 +55,7 @@ def init_db():
                 role TEXT NOT NULL CHECK(role IN ('diner','partner','admin')),
                 status TEXT NOT NULL DEFAULT 'active',
                 goals_json TEXT NOT NULL DEFAULT '[]',
+                about_me TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS sessions (
@@ -100,6 +101,7 @@ def init_db():
                 partner_id INTEGER REFERENCES users(id),
                 image_data TEXT,
                 ingredients_text TEXT NOT NULL DEFAULT '',
+                description TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS menu_item_ingredients (
@@ -113,6 +115,10 @@ def init_db():
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 name TEXT NOT NULL,
                 servings INTEGER NOT NULL DEFAULT 1,
+                description TEXT NOT NULL DEFAULT '',
+                is_public INTEGER NOT NULL DEFAULT 0,
+                image_data TEXT,
+                image_url TEXT,
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS recurring_meals (
@@ -183,6 +189,20 @@ def init_db():
             db.execute("ALTER TABLE menu_items ADD COLUMN image_data TEXT")
         if "ingredients_text" not in menu_columns:
             db.execute("ALTER TABLE menu_items ADD COLUMN ingredients_text TEXT NOT NULL DEFAULT ''")
+        if "description" not in menu_columns:
+            db.execute("ALTER TABLE menu_items ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        user_columns = {row["name"] for row in db.execute("PRAGMA table_info(users)")}
+        if "about_me" not in user_columns:
+            db.execute("ALTER TABLE users ADD COLUMN about_me TEXT NOT NULL DEFAULT ''")
+        recipe_columns = {row["name"] for row in db.execute("PRAGMA table_info(recipes)")}
+        if "description" not in recipe_columns:
+            db.execute("ALTER TABLE recipes ADD COLUMN description TEXT NOT NULL DEFAULT ''")
+        if "is_public" not in recipe_columns:
+            db.execute("ALTER TABLE recipes ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0")
+        if "image_data" not in recipe_columns:
+            db.execute("ALTER TABLE recipes ADD COLUMN image_data TEXT")
+        if "image_url" not in recipe_columns:
+            db.execute("ALTER TABLE recipes ADD COLUMN image_url TEXT")
         # Add the daily-plan fields to databases created by older code versions.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(logged_meals)")}
         if "planned_for" not in columns:
@@ -202,6 +222,7 @@ def init_db():
         add_demo_users(db)
         add_demo_ingredients(db)
         add_demo_menu_items(db)
+        add_demo_recipes(db)
 
 
 def add_demo_users(db):
@@ -261,6 +282,51 @@ def add_demo_menu_items(db):
             (restaurant, name, category, portion, calories, protein, carbs, fat, sugar, sodium,
              vegetarian, "Demo menu data - replace with verified partner data", "approved", now_text()),
         )
+
+
+def add_demo_recipes(db):
+    """Keep the homemade-meal gallery populated with clearly labeled demo recipes."""
+    diner = db.execute("SELECT id FROM users WHERE email=?", ("diner@nutriscore.local",)).fetchone()
+    if not diner:
+        return
+    db.execute(
+        "UPDATE users SET about_me=? WHERE id=? AND trim(about_me)=''",
+        ("I enjoy sharing simple homemade meals made with everyday ingredients. This is sample diner profile information.", diner["id"]),
+    )
+    examples = [
+        (
+            "Garden lentil bowl", "A filling bowl with lentils, greens, broccoli, and brown rice.",
+            "https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=800&q=80",
+            [("Lentils", 180), ("Spinach", 50), ("Broccoli", 80), ("Brown rice", 120)],
+        ),
+        (
+            "Herb chicken and rice", "Chicken breast served with brown rice and green vegetables.",
+            "https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=800&q=80",
+            [("Chicken breast", 140), ("Brown rice", 180), ("Broccoli", 80), ("Spinach", 25)],
+        ),
+        (
+            "Creamy apple overnight oats", "Rolled oats and plain yogurt prepared ahead with fresh apple.",
+            "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&w=800&q=80",
+            [("Rolled oats", 60), ("Plain yogurt", 150), ("Apple", 80)],
+        ),
+    ]
+    for name, description, image_url, ingredients in examples:
+        existing = db.execute("SELECT id FROM recipes WHERE user_id=? AND name=?", (diner["id"], name)).fetchone()
+        if existing:
+            continue
+        ingredient_rows = [
+            (db.execute("SELECT id FROM ingredients WHERE name=?", (ingredient_name,)).fetchone(), grams)
+            for ingredient_name, grams in ingredients
+        ]
+        if any(ingredient is None for ingredient, _ in ingredient_rows):
+            continue
+        cursor = db.execute(
+            "INSERT INTO recipes(user_id,name,servings,description,is_public,image_url,created_at) VALUES(?,?,1,?,1,?,?)",
+            (diner["id"], name, description, image_url, now_text()),
+        )
+        recipe_id = cursor.lastrowid
+        for ingredient, grams in ingredient_rows:
+            db.execute("INSERT INTO recipe_ingredients(recipe_id,ingredient_id,grams) VALUES(?,?,?)", (recipe_id, ingredient["id"], grams))
 
 
 def audit(db, user_id, action, entity_type, entity_id=None, details=""):

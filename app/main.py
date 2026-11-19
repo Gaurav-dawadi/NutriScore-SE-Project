@@ -41,6 +41,11 @@ def meal_detail_page(menu_item_id: int):
     return FileResponse(STATIC / "meal.html")
 
 
+@app.get("/homemade/{recipe_id}", include_in_schema=False)
+def homemade_detail_page(recipe_id: int):
+    return FileResponse(STATIC / "home-meal.html")
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "application": "NutriScore"}
@@ -114,6 +119,7 @@ def estimate_menu_item(row, goals=None):
         "vegetarian": bool(row["vegetarian"]),
         "status": row["status"],
         "ingredients": row["ingredients_text"],
+        "description": row["description"] if "description" in row.keys() else "",
         "image_url": f"/api/menu-items/{row['id']}/image" if row["image_data"] else None,
     }
 
@@ -323,11 +329,12 @@ def get_profile(user=Depends(read_user)):
 @app.put("/api/profile")
 def update_profile(body: dict, user=Depends(read_user)):
     name = str(body.get("display_name", user["display_name"])).strip()
+    about_me = str(body.get("about_me", user.get("about_me", ""))).strip()
     goals = body.get("goals", [])
-    if not name or not isinstance(goals, list) or any(goal not in GOAL_NAMES for goal in goals):
+    if not name or len(about_me) > 1200 or not isinstance(goals, list) or any(goal not in GOAL_NAMES for goal in goals):
         raise HTTPException(status_code=400, detail="Choose a display name and valid dietary goals.")
     with database() as db:
-        db.execute("UPDATE users SET display_name=?,goals_json=? WHERE id=?", (name, json.dumps(sorted(set(goals))), user["id"]))
+        db.execute("UPDATE users SET display_name=?,about_me=?,goals_json=? WHERE id=?", (name, about_me, json.dumps(sorted(set(goals))), user["id"]))
         audit(db, user["id"], "update profile", "user", user["id"], "Updated display name or dietary goals")
         saved = db.execute("SELECT * FROM users WHERE id=?", (user["id"],)).fetchone()
     return {"user": public_user(saved)}
@@ -452,28 +459,88 @@ def list_recipes(user=Depends(require_diner)):
             ingredients = db.execute(
                 "SELECT ingredient_id,grams FROM recipe_ingredients WHERE recipe_id=?", (recipe["id"],)
             ).fetchall()
-            output.append({**row_dict(recipe), "ingredients": [row_dict(item) for item in ingredients]})
+            item = row_dict(recipe)
+            item.pop("image_data", None)
+            output.append({**item, "ingredients": [row_dict(entry) for entry in ingredients]})
     return {"recipes": output}
+
+
+def recipe_detail(db, recipe, goals=None):
+    entries = db.execute(
+        "SELECT ingredient_id,grams FROM recipe_ingredients WHERE recipe_id=?", (recipe["id"],)
+    ).fetchall()
+    estimate = compute_meal(db, [row_dict(entry) for entry in entries], recipe["servings"], goals)
+    owner = db.execute("SELECT display_name,about_me FROM users WHERE id=?", (recipe["user_id"],)).fetchone()
+    return {
+        "id": recipe["id"], "name": recipe["name"], "description": recipe["description"],
+        "servings": recipe["servings"], "is_public": bool(recipe["is_public"]),
+        "nutrition": estimate["nutrition"], "rating": estimate["rating"],
+        "vegetarian": estimate["vegetarian"], "data_source": estimate["data_source"],
+        "ingredients": estimate["ingredients"],
+        "ingredients_text": ", ".join(entry["name"] for entry in estimate["ingredients"]),
+        "author": {"name": owner["display_name"], "about": owner["about_me"] or ""},
+        "image_url": f"/api/recipes/{recipe['id']}/image" if recipe["image_data"] else recipe["image_url"],
+    }
+
+
+@app.get("/api/recipes/public")
+def list_public_recipes(request: Request):
+    user = current_user(request, optional=True)
+    with database() as db:
+        rows = db.execute("SELECT * FROM recipes WHERE is_public=1 ORDER BY created_at DESC,id DESC LIMIT 100").fetchall()
+        return {"recipes": [recipe_detail(db, row, goals_for(user)) for row in rows]}
+
+
+@app.get("/api/recipes/{recipe_id}")
+def get_recipe(recipe_id: int, request: Request):
+    user = current_user(request, optional=True)
+    with database() as db:
+        if user and user["role"] == "diner":
+            recipe = db.execute("SELECT * FROM recipes WHERE id=? AND (is_public=1 OR user_id=?)", (recipe_id, user["id"])).fetchone()
+        else:
+            recipe = db.execute("SELECT * FROM recipes WHERE id=? AND is_public=1", (recipe_id,)).fetchone()
+        if recipe is None:
+            raise HTTPException(status_code=404, detail="Homemade meal was not found.")
+        return recipe_detail(db, recipe, goals_for(user))
+
+
+@app.get("/api/recipes/{recipe_id}/image", include_in_schema=False)
+def get_recipe_image(recipe_id: int, request: Request):
+    user = current_user(request, optional=True)
+    with database() as db:
+        if user and user["role"] == "diner":
+            recipe = db.execute("SELECT image_data,is_public FROM recipes WHERE id=? AND (is_public=1 OR user_id=?)", (recipe_id, user["id"])).fetchone()
+        else:
+            recipe = db.execute("SELECT image_data,is_public FROM recipes WHERE id=? AND is_public=1", (recipe_id,)).fetchone()
+    if recipe is None or not recipe["image_data"]:
+        raise HTTPException(status_code=404, detail="Food image was not found.")
+    match = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]*={0,2})", recipe["image_data"])
+    if not match:
+        raise HTTPException(status_code=404, detail="Food image was not found.")
+    return Response(content=base64.b64decode(match.group(2)), media_type=f"image/{match.group(1)}", headers={"Cache-Control": "private, no-store"})
 
 
 @app.post("/api/recipes")
 def save_recipe(body: dict, user=Depends(require_diner)):
     name = str(body.get("name", "")).strip()
+    description = str(body.get("description", "")).strip()
+    is_public = bool(body.get("is_public", False))
     try:
         servings = int(body.get("servings", 1) or 1)
     except (TypeError, ValueError):
         raise HTTPException(status_code=400, detail="Servings must be a whole number.")
     entries = body.get("ingredients", [])
-    if not name or servings < 1 or servings > 50:
+    if not name or len(description) > 2000 or servings < 1 or servings > 50:
         raise HTTPException(status_code=400, detail="Enter a recipe name and 1–50 servings.")
+    image_data = validate_menu_image(body.get("image_data"))
     with database() as db:
         rows = ingredient_rows(db, entries)
-        cursor = db.execute("INSERT INTO recipes(user_id,name,servings,created_at) VALUES(?,?,?,?)", (user["id"], name, servings, now_text()))
+        cursor = db.execute("INSERT INTO recipes(user_id,name,servings,description,is_public,image_data,created_at) VALUES(?,?,?,?,?,?,?)", (user["id"], name, servings, description, int(is_public), image_data, now_text()))
         recipe_id = cursor.lastrowid
         for row in rows:
             db.execute("INSERT INTO recipe_ingredients(recipe_id,ingredient_id,grams) VALUES(?,?,?)", (recipe_id, row["id"], row["grams"]))
         audit(db, user["id"], "create recipe", "recipe", recipe_id, name)
-    return {"id": recipe_id, "name": name, "message": "Recipe saved."}
+    return {"id": recipe_id, "name": name, "is_public": is_public, "message": "Recipe saved."}
 
 
 @app.post("/api/logged-meals")
@@ -794,10 +861,13 @@ def create_partner_item(body: dict, user=Depends(require_partner)):
     name = str(body.get("name", "")).strip()
     restaurant_name = user["display_name"]
     ingredients = str(body.get("ingredients", "")).strip()
+    description = str(body.get("description", "")).strip()
     if not name or not ingredients:
         raise HTTPException(status_code=400, detail="Enter the menu item name and food ingredients.")
     if len(ingredients) > 2000:
         raise HTTPException(status_code=400, detail="Keep the ingredient list under 2,000 characters.")
+    if len(description) > 2000:
+        raise HTTPException(status_code=400, detail="Keep meal information under 2,000 characters.")
     nutrition = body.get("nutrition", {})
     image_data = validate_menu_image(body.get("image_data"))
     values = [safe_float(nutrition.get(field, 0), field) for field in NUTRIENT_FIELDS]
@@ -810,12 +880,12 @@ def create_partner_item(body: dict, user=Depends(require_partner)):
             raise HTTPException(status_code=400, detail="Complete your restaurant description and location before submitting meals.")
         cursor = db.execute(
             """INSERT INTO menu_items
-            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,partner_id,image_data,ingredients_text,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,partner_id,image_data,ingredients_text,description,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (restaurant_name, name, body.get("category", "Meal"), safe_float(body.get("portion_grams", 100), "portion_grams"),
              *values, int(bool(body.get("vegetarian", True))),
              "Partner submission: " + str(body.get("data_source", "not provided")).strip(),
-             "pending", user["id"], image_data, ingredients, now_text()),
+             "pending", user["id"], image_data, ingredients, description, now_text()),
         )
         audit(db, user["id"], "submit menu item", "menu_item", cursor.lastrowid, name)
     return {"id": cursor.lastrowid, "status": "pending", "message": "Item sent for administrator review."}

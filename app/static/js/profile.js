@@ -1,8 +1,9 @@
-import {$, api, needLogin, notice, state} from './core.js?v=20261119-3';
+import {$, api, needLogin, notice, state} from './core.js?v=20261119-4';
 
 export async function loadProfile() {
   const data = await api('/api/profile');
   $('#profile-form [name=display_name]').value = data.user.display_name;
+  $('#profile-form [name=about_me]').value = data.user.about_me || '';
   document.querySelectorAll('#profile-form input[type=checkbox]').forEach(input => {
     input.checked = data.user.goals.includes(input.value);
   });
@@ -17,11 +18,15 @@ export function initProfile() {
     try {
       await api('/api/profile', {
         method: 'PUT', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({display_name: $('#profile-form [name=display_name]').value, goals})
+        body: JSON.stringify({
+          display_name: $('#profile-form [name=display_name]').value,
+          about_me: $('#profile-form [name=about_me]').value,
+          goals
+        })
       });
       state.me.display_name = $('#profile-form [name=display_name]').value;
       $('#account').textContent = state.me.display_name;
-      notice('Goals saved.');
+      notice('Profile and goals saved.');
     } catch (error) { notice(error.message); }
   });
 }

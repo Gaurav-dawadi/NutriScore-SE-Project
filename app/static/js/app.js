@@ -1,14 +1,15 @@
-import {$, localDate, notice} from './core.js?v=20261119-3';
-import {initAuth, openAuth, refreshMe} from './auth.js?v=20261119-3';
-import {initLanding} from './landing.js?v=20261119-3';
-import {initMenu} from './menu.js?v=20261119-3';
-import {initBuilder, loadIngredients} from './builder.js?v=20261119-3';
-import {initPlan} from './plan.js?v=20261119-3';
-import {initHistory} from './history.js?v=20261119-3';
-import {initProfile} from './profile.js?v=20261119-3';
-import {initPartner, initPartnerProfile} from './partner.js?v=20261119-3';
-import {initAdmin} from './admin.js?v=20261119-3';
-import {initNavigation} from './navigation.js?v=20261119-3';
+import {$, localDate, notice} from './core.js?v=20261119-4';
+import {initAuth, openAuth, refreshMe} from './auth.js?v=20261119-4';
+import {initLanding} from './landing.js?v=20261119-4';
+import {initHomemadeMeals} from './homemade.js?v=20261119-4';
+import {initMenu} from './menu.js?v=20261119-4';
+import {initBuilder, loadIngredients} from './builder.js?v=20261119-4';
+import {initPlan} from './plan.js?v=20261119-4';
+import {initHistory} from './history.js?v=20261119-4';
+import {initProfile} from './profile.js?v=20261119-4';
+import {initPartner, initPartnerProfile} from './partner.js?v=20261119-4';
+import {initAdmin} from './admin.js?v=20261119-4';
+import {initNavigation} from './navigation.js?v=20261119-4';
 
 const components = [
   ['topbar-mount', 'topbar.html'],
@@ -34,7 +35,7 @@ const landingComponents = [
 
 async function mountComponents(items) {
   await Promise.all(items.map(async ([mountId, filename]) => {
-    const response = await fetch('/static/components/' + filename + '?v=20261119-3');
+    const response = await fetch('/static/components/' + filename + '?v=20261119-4');
     if (!response.ok) throw new Error('Could not load page component: ' + filename);
     document.getElementById(mountId).innerHTML = await response.text();
   }));
@@ -46,6 +47,7 @@ async function startApp() {
     await mountComponents(landingComponents);
     initAuth();
     initLanding();
+    initHomemadeMeals();
     initMenu();
     initBuilder();
     initPlan();

@@ -1,4 +1,4 @@
-import {$, api, esc, localDate, notice, post} from './core.js?v=20261119-3';
+import {$, api, esc, localDate, notice, post} from './core.js?v=20261119-4';
 
 const fields = [
   ['calories', 'Calories', 'kcal', 0],
@@ -67,6 +67,7 @@ function renderMeal(meal, user) {
     '<div><b>Score ' + esc(rating.score || '—') + '/10</b><p>Nutrition quality estimate</p></div></div>' +
     '<div class="detail-meta"><span>Portion: ' + esc(meal.portion_grams) + ' g</span><span>' +
     (meal.vegetarian ? 'Vegetarian' : 'Contains meat') + '</span><span>Source: ' + esc(meal.data_source || 'Not provided') + '</span></div>' +
+    (meal.description ? '<section class="detail-section"><h2>Meal information</h2><p>' + esc(meal.description) + '</p></section>' : '') +
     '<section class="detail-section"><h2>Ingredients</h2><p>' + esc(meal.ingredients || 'Ingredients were not provided.') + '</p></section>' +
     '<section class="detail-section"><h2>Nutrition per serving</h2><div class="detail-nutrients">' + nutrientRows(nutrition) + '</div></section>' +
     '<section class="detail-section"><h2>How this score was estimated</h2>' + factorContent + '</section>' +
@@ -76,8 +77,8 @@ function renderMeal(meal, user) {
 
 async function loadSharedChrome() {
   const [headerResponse, footerResponse] = await Promise.all([
-    fetch('/static/components/topbar.html?v=20261119-3'),
-    fetch('/static/components/landing-footer.html?v=20261119-3')
+    fetch('/static/components/topbar.html?v=20261119-4'),
+    fetch('/static/components/landing-footer.html?v=20261119-4')
   ]);
   if (!headerResponse.ok || !footerResponse.ok) throw new Error('Could not load the page header or footer.');
   $('#topbar-mount').innerHTML = await headerResponse.text();

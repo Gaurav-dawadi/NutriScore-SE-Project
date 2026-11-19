@@ -1,5 +1,5 @@
-import {$, api, card, esc, needDiner, needLogin, notice, post, selectedPlanDate, state} from './core.js?v=20261119-3';
-import {loadPlan} from './plan.js?v=20261119-3';
+import {$, api, card, esc, needDiner, needLogin, notice, post, selectedPlanDate, state} from './core.js?v=20261119-4';
+import {loadPlan} from './plan.js?v=20261119-4';
 
 export async function loadIngredients() {
   const data = await api('/api/ingredients');
@@ -27,6 +27,18 @@ async function calculate() {
 }
 
 export function initBuilder() {
+  $('#recipe-image').addEventListener('change', event => {
+    const file = event.currentTarget.files[0];
+    const preview = $('#recipe-image-preview');
+    if (!file) { preview.removeAttribute('src'); preview.classList.add('hidden'); return; }
+    if (file.size > 2 * 1024 * 1024) {
+      event.currentTarget.value = '';
+      preview.removeAttribute('src'); preview.classList.add('hidden');
+      return notice('Food images must be 2 MB or smaller.');
+    }
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove('hidden');
+  });
   $('#add-ingredient').addEventListener('click', () => {
     const item = state.ingredients.find(ingredient => ingredient.id === Number($('#ingredient-select').value));
     const grams = Number($('#ingredient-grams').value);
@@ -69,11 +81,27 @@ export function initBuilder() {
     const title = $('#meal-title').value.trim();
     if (!title) return notice('Enter a recipe name.');
     try {
-      await api('/api/recipes', post({
-        name: title, servings: Number($('#servings').value || 1),
+      const body = {
+        name: title, description: $('#meal-description').value.trim(),
+        is_public: $('#share-recipe-public').checked,
+        servings: Number($('#servings').value || 1),
         ingredients: state.picked.map(item => ({ingredient_id: item.ingredient_id, grams: item.grams}))
-      }));
-      notice('Recipe saved.');
+      };
+      const imageFile = $('#recipe-image').files[0];
+      if (imageFile) {
+        if (imageFile.size > 2 * 1024 * 1024) throw new Error('Food images must be 2 MB or smaller.');
+        body.image_data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Could not read the selected food image.'));
+          reader.readAsDataURL(imageFile);
+        });
+      }
+      await api('/api/recipes', post(body));
+      $('#recipe-image').value = '';
+      $('#recipe-image-preview').removeAttribute('src');
+      $('#recipe-image-preview').classList.add('hidden');
+      notice(body.is_public ? 'Recipe saved and shared in Homemade meals.' : 'Recipe saved privately.');
     } catch (error) { notice(error.message); }
   });
 }

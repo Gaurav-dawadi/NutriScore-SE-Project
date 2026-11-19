@@ -1,5 +1,5 @@
-import {$, api, notice, post, showView, state} from './core.js?v=20261119-3';
-import {loadMenu} from './menu.js?v=20261119-3';
+import {$, api, notice, post, showView, state} from './core.js?v=20261119-4';
+import {loadMenu} from './menu.js?v=20261119-4';
 
 export async function loadPartnerProfile() {
   const data = await api('/api/partner/profile');

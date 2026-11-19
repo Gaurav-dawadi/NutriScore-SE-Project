@@ -8,6 +8,10 @@
         <label>Meal type<select id="meal-type"><option>breakfast</option><option>lunch</option><option>dinner</option><option selected>snack</option></select></label>
       </div>
       <ul id="ingredient-list" class="ingredient-list"></ul>
+      <label>Meal information<textarea id="meal-description" maxlength="2000" placeholder="Describe the dish, preparation, or serving details (optional)."></textarea></label>
+      <label class="image-upload">Food photo (optional)<input id="recipe-image" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, or WebP; up to 2 MB.</small></label>
+      <img id="recipe-image-preview" class="image-preview hidden" alt="Selected meal photo preview">
+      <label class="share-recipe"><input id="share-recipe-public" type="checkbox"> Share this recipe publicly in Homemade meals</label>
       <div class="actions"><button id="calculate">Estimate nutrition and score</button><input id="meal-title" placeholder="Meal name"><button id="log-home" class="secondary">Add to daily plan</button><button id="save-recipe" class="secondary">Save recipe</button></div>
       <div id="meal-result"></div>
     </section>
