@@ -78,9 +78,9 @@ async function refreshMe() {
     document.querySelectorAll('.view').forEach(view => view.classList.toggle('hidden', view.id !== 'restaurants'));
   }
 
-  if(me) {
+  if(me&&me.role==='diner') {
     await loadProfile();
-    if(me.role==='diner') await loadPlan();
+    await loadPlan();
   }
   await loadMenu();
 

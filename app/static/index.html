@@ -48,7 +48,7 @@
       <button class="tab diner-only" data-view="builder">Build a meal</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="plan">Daily plan</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="history">History</button>
-      <button class="tab requires-login auth-hidden" data-view="profile">Goals</button>
+      <button class="tab requires-login diner-only auth-hidden" data-view="profile">Food preferences</button>
       <button class="tab role-tab hidden" data-view="partner">Submit a menu item</button>
       <button class="tab role-tab hidden" data-view="admin">Admin</button>
     </nav>
@@ -78,7 +78,7 @@
       <div id="day-summary" class="result"></div><div id="plan-results" class="cards"></div>
     </section>
     <section id="history" class="view panel hidden diner-only requires-login auth-hidden"><p class="eyebrow">YOUR TRACKER</p><h2>History through yesterday</h2><p>Each day shows meals marked eaten and meals marked not eaten.</p><div class="actions"><button id="load-history">Refresh history</button><button id="load-summary" class="secondary">Weekly summary</button></div><div id="summary"></div><div id="history-results"></div></section>
-    <section id="profile" class="view panel hidden requires-login auth-hidden"><p class="eyebrow">PERSONALIZE</p><h2>Nutrition goals</h2><p>Goal adjustments are simple and shown with the food score.</p>
+    <section id="profile" class="view panel hidden requires-login diner-only auth-hidden"><p class="eyebrow">PERSONALIZE</p><h2>Food preferences</h2><p>Choose preferences to personalize meal scores and dietary warnings.</p>
       <form id="profile-form"><label>Display name<input name="display_name"></label>
       <div class="checks">
         <label><input type="checkbox" value="low_sodium"> Lower sodium</label><label><input type="checkbox" value="high_protein"> Higher protein</label>
@@ -99,8 +99,8 @@
       <h3>Import ingredient data</h3><p>CSV columns: name, category, calories, protein_g, carbohydrates_g, fat_g, sugar_g, sodium_mg, vegetarian, source.</p>
       <form id="ingredient-import"><input type="file" name="file" accept=".csv" required><button>Import CSV</button></form>
     </section>
-    <!-- <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer> -->
+    <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script src="/static/app.js?v=20261118-7"></script>
+  <script src="/static/app.js?v=20261118-8"></script>
 </body></html>

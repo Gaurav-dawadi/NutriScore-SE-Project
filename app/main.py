@@ -85,7 +85,7 @@ def require_diner(request: Request):
 
 
 def goals_for(user):
-    return user.get("goals", []) if user else []
+    return user.get("goals", []) if user and user.get("role") == "diner" else []
 
 
 def normalized_score(nutrients, goals=None, vegetarian=True):
