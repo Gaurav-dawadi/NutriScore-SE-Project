@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NutriScore — Meal Nutrition Estimator</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261118-5">
+  <link rel="stylesheet" href="/static/style.css?v=20261118-6">
 </head>
 <body>
   <header class="topbar">
@@ -45,7 +45,7 @@
     </section>
     <nav class="tabs" aria-label="Application sections">
       <button class="tab active" data-view="restaurants">Restaurant meals</button>
-      <button class="tab diner-only" data-view="builder">Build a meal</button>
+      <button class="tab diner-only requires-login auth-hidden" data-view="builder">Build a meal</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="plan">Daily plan</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="history">History</button>
       <button class="tab requires-login diner-only auth-hidden" data-view="profile">Food preferences</button>
@@ -57,7 +57,7 @@
       <form id="menu-search" class="search"><input name="search" placeholder="Search a meal or restaurant"><button>Search</button></form>
       <div id="menu-results" class="cards"></div>
     </section>
-    <section id="builder" class="view panel hidden diner-only">
+    <section id="builder" class="view panel hidden diner-only requires-login auth-hidden">
       <p class="eyebrow">HOME-COOKED</p><h2>Build a meal</h2>
       <div class="builder-controls">
         <label>Ingredient<select id="ingredient-select"></select></label>
@@ -102,5 +102,5 @@
     <!-- <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer> -->
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script src="/static/app.js?v=20261118-8"></script>
+  <script src="/static/app.js?v=20261118-9"></script>
 </body></html>
