@@ -1,5 +1,5 @@
-import {$, api, card, post, state, needDiner, notice, selectedPlanDate} from './core.js?v=20261119-6';
-import {loadPlan} from './plan.js?v=20261119-6';
+import {$, api, mealSummaryCard, post, state, needDiner, notice, selectedPlanDate} from './core.js?v=20261119-7';
+import {loadPlan} from './plan.js?v=20261119-7';
 
 export async function loadMenu(search = '') {
   const data = await api('/api/menu-items?search=' + encodeURIComponent(search));
@@ -7,7 +7,7 @@ export async function loadMenu(search = '') {
     ? 'No menu items have been submitted by this restaurant yet.'
     : 'No menu items found.';
   const rendered = data.menu_items.length
-    ? data.menu_items.map(item => card(item)).join('')
+    ? data.menu_items.map(item => mealSummaryCard(item)).join('')
     : '<p class="muted">' + emptyMessage + '</p>';
   $('#menu-results').innerHTML = rendered;
   $('#guest-restaurant-results').innerHTML = data.menu_items.length
