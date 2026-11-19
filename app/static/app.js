@@ -104,6 +104,12 @@ function needDiner() {
   }
   return true;
 }
+function showView(viewName) {
+  const selectedTab = document.querySelector('.tab[data-view="' + viewName + '"]');
+  if (!selectedTab) return;
+  document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab === selectedTab));
+  document.querySelectorAll('.view').forEach(view => view.classList.toggle('hidden', view.id !== viewName));
+}
 async function loadIngredients() { const d=await api('/api/ingredients');
  ingredients=d.ingredients;
  $('#ingredient-select').innerHTML=ingredients.map(i=>'<option value="'+i.id+'">'+esc(i.name)+' ('+esc(i.category)+')</option>').join('');
@@ -361,7 +367,7 @@ const labels={calories:'Calories',protein_g:'Protein g',carbohydrates_g:'Carbohy
 $('.nutrient-inputs').innerHTML=Object.keys(labels).map(k=>'<input name="'+k+'" type="number" min="0" step="0.1" placeholder="'+labels[k]+' per serving">').join('');
 
 $('#partner-form').addEventListener('submit',async e=>{e.preventDefault();
-const form=new FormData(e.currentTarget),nutrition={};
+const partnerForm=e.currentTarget,form=new FormData(partnerForm),nutrition={};
 document.querySelectorAll('.nutrient-inputs input').forEach(i=>nutrition[i.name]=Number(i.value||0));
 const body=Object.fromEntries(form);
 const imageFile=form.get('image');
@@ -374,7 +380,18 @@ if(imageFile.size>2*1024*1024)throw new Error('Food images must be 2 MB or small
 body.image_data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read the selected food image.'));reader.readAsDataURL(imageFile);});
 }
 const d=await api('/api/partner/menu-items',post(body));
-notice('Submitted for administrator review.');
+partnerForm.reset();
+if(partnerImagePreviewUrl){URL.revokeObjectURL(partnerImagePreviewUrl);partnerImagePreviewUrl=null;}
+$('#partner-image-preview').removeAttribute('src');
+$('#partner-image-preview').classList.add('hidden');
+$('#menu-search').reset();
+showView('restaurants');
+try{
+await loadMenu();
+notice(d.message||'Submitted for administrator review.');
+}catch(refreshError){
+notice('The item was submitted, but the restaurant meal list could not be refreshed. '+refreshError.message);
+}
 }catch(x){notice(x.message);
 }});
 
@@ -418,8 +435,7 @@ await loadIngredients();
 }});
 
 document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{if(b.classList.contains('requires-login')&&!needLogin())return;
-document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));
-document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden',v.id!==b.dataset.view));
+showView(b.dataset.view);
 if(b.dataset.view==='plan') loadPlan();
 if(b.dataset.view==='history') $('#load-history').click();
 }));

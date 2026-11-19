@@ -341,7 +341,7 @@ def search_menu_items(request: Request, search: str = ""):
             rows = db.execute(
                 """SELECT * FROM menu_items
                    WHERE partner_id=? AND (name LIKE ? OR restaurant_name LIKE ?)
-                   ORDER BY name LIMIT 100""",
+                   ORDER BY updated_at DESC,id DESC LIMIT 100""",
                 (user["id"], query, query),
             ).fetchall()
         else:
