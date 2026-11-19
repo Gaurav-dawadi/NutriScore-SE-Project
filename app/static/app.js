@@ -42,8 +42,14 @@ function card(item, title, subtitle) {
 });
 
   const reasons=(rating.factors||[]).concat(rating.warnings||[]).map(esc).join('<br>');
+  const photo=item.image_url
+    ? '<img class="menu-photo" src="'+esc(item.image_url)+'" alt="Photo of '+esc(item.name||title||'food')+'" loading="lazy">'
+    : '';
+  const ingredientText=item.ingredients
+    ? '<p class="ingredients"><b>Ingredients:</b> '+esc(item.ingredients)+'</p>'
+    : '';
 
-  return '<article class="card"><b class="grade">'+esc(rating.grade||'—')+'</b><h3>'+esc(title||item.name)+'</h3><div class="muted">'+esc(subtitle||item.restaurant_name||'Home-cooked meal')+' · Estimate</div>'+status+'<p class="score">Score: <b>'+esc(rating.score||'—')+'/10</b></p><div class="nutrients">'+stats+'</div><div class="factors">'+(reasons||'Based on recorded nutrition values.')+'</div>'+planButton+'</article>';
+  return '<article class="card">'+photo+'<b class="grade">'+esc(rating.grade||'—')+'</b><h3>'+esc(title||item.name)+'</h3><div class="muted">'+esc(subtitle||item.restaurant_name||'Home-cooked meal')+' · Estimate</div>'+status+'<p class="score">Score: <b>'+esc(rating.score||'—')+'/10</b></p><div class="nutrients">'+stats+'</div>'+ingredientText+'<div class="factors">'+(reasons||'Based on recorded nutrition values.')+'</div>'+planButton+'</article>';
 
 }
 async function loadMenu(search) { const d=await api('/api/menu-items?search='+encodeURIComponent(search||''));
@@ -358,15 +364,31 @@ $('#partner-form').addEventListener('submit',async e=>{e.preventDefault();
 const form=new FormData(e.currentTarget),nutrition={};
 document.querySelectorAll('.nutrient-inputs input').forEach(i=>nutrition[i.name]=Number(i.value||0));
 const body=Object.fromEntries(form);
+const imageFile=form.get('image');
+delete body.image;
 body.vegetarian=form.has('vegetarian');
 body.nutrition=nutrition;
-try{const d=await api('/api/partner/menu-items',post(body));
+try{
+if(imageFile&&imageFile.size){
+if(imageFile.size>2*1024*1024)throw new Error('Food images must be 2 MB or smaller.');
+body.image_data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error('Could not read the selected food image.'));reader.readAsDataURL(imageFile);});
+}
+const d=await api('/api/partner/menu-items',post(body));
 notice('Submitted for administrator review.');
 }catch(x){notice(x.message);
 }});
 
+let partnerImagePreviewUrl=null;
+$('#partner-image').addEventListener('change',event=>{
+const file=event.currentTarget.files[0],preview=$('#partner-image-preview');
+if(partnerImagePreviewUrl){URL.revokeObjectURL(partnerImagePreviewUrl);partnerImagePreviewUrl=null;}
+if(!file){preview.removeAttribute('src');preview.classList.add('hidden');return;}
+if(file.size>2*1024*1024){event.currentTarget.value='';preview.removeAttribute('src');preview.classList.add('hidden');notice('Food images must be 2 MB or smaller.');return;}
+partnerImagePreviewUrl=URL.createObjectURL(file);preview.src=partnerImagePreviewUrl;preview.classList.remove('hidden');
+});
+
 $('#pending-load').addEventListener('click',async()=>{try{const d=await api('/api/admin/menu-items/pending');
-$('#admin-results').innerHTML=d.menu_items.map(i=>'<div class="card"><h3>'+esc(i.name)+'</h3>'+esc(i.restaurant_name)+'<p><button data-id="'+i.id+'" data-decision="approved">Approve</button> <button class="secondary" data-id="'+i.id+'" data-decision="rejected">Reject</button></p></div>').join('')||'<p>No pending items.</p>';
+$('#admin-results').innerHTML=d.menu_items.map(i=>'<div class="card">'+(i.image_url?'<img class="menu-photo" src="'+esc(i.image_url)+'" alt="Photo of '+esc(i.name)+'">':'')+'<h3>'+esc(i.name)+'</h3>'+esc(i.restaurant_name)+'<p class="ingredients"><b>Ingredients:</b> '+esc(i.ingredients_text||'Not provided')+'</p><p><button data-id="'+i.id+'" data-decision="approved">Approve</button> <button class="secondary" data-id="'+i.id+'" data-decision="rejected">Reject</button></p></div>').join('')||'<p>No pending items.</p>';
 }catch(x){notice(x.message);
 }});
 

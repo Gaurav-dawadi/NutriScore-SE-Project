@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NutriScore — Meal Nutrition Estimator</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261118-2">
+  <link rel="stylesheet" href="/static/style.css?v=20261118-4">
 </head>
 <body>
   <header class="topbar">
@@ -45,7 +45,7 @@
     </section>
     <nav class="tabs" aria-label="Application sections">
       <button class="tab active" data-view="restaurants">Restaurant meals</button>
-      <button class="tab diner-only requires-login auth-hidden" data-view="builder">Build a meal</button>
+      <button class="tab diner-only" data-view="builder">Build a meal</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="plan">Daily plan</button>
       <button class="tab diner-only requires-login auth-hidden" data-view="history">History</button>
       <button class="tab requires-login auth-hidden" data-view="profile">Goals</button>
@@ -86,8 +86,10 @@
         <label><input type="checkbox" value="vegetarian"> Vegetarian</label>
       </div><button>Save goals</button></form></section>
     <section id="partner" class="view panel hidden"><p class="eyebrow">PARTNER PORTAL</p><h2>Submit a menu item</h2>
-      <form id="partner-form" class="grid-form"><input name="restaurant_name" placeholder="Restaurant name" required><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source">
+      <form id="partner-form" class="grid-form"><input name="restaurant_name" placeholder="Restaurant name" required><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source"><textarea name="ingredients" placeholder="Ingredients, separated by commas" maxlength="2000" required></textarea>
       <label><input name="vegetarian" type="checkbox" checked> Vegetarian</label>
+      <label class="image-upload">Food photo (optional)<input id="partner-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, or WebP; up to 2 MB.</small></label>
+      <img id="partner-image-preview" class="image-preview hidden" alt="Selected food photo preview">
       <div class="nutrient-inputs"></div><button>Submit for review</button></form><div id="partner-results"></div>
     </section>
     <section id="admin" class="view panel hidden"><p class="eyebrow">ADMINISTRATION</p><h2>Review and manage</h2>
@@ -99,5 +101,5 @@
     <!-- <footer>Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer> -->
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script src="/static/app.js?v=20261118-3"></script>
+  <script src="/static/app.js?v=20261118-5"></script>
 </body></html>

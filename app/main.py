@@ -1,8 +1,11 @@
 """NutriScore API and static web application."""
 
 import csv
+import base64
+import binascii
 import io
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -105,6 +108,8 @@ def estimate_menu_item(row, goals=None):
         "estimate_label": "Estimate",
         "vegetarian": bool(row["vegetarian"]),
         "status": row["status"],
+        "ingredients": row["ingredients_text"],
+        "image_url": f"/api/menu-items/{row['id']}/image" if row["image_data"] else None,
     }
 
 
@@ -363,6 +368,34 @@ def get_menu_item(menu_item_id: int, request: Request):
     if row is None:
         raise HTTPException(status_code=404, detail="Menu item was not found.")
     return estimate_menu_item(row, goals_for(user))
+
+
+@app.get("/api/menu-items/{menu_item_id}/image", include_in_schema=False)
+def get_menu_item_image(menu_item_id: int, request: Request):
+    user = current_user(request, optional=True)
+    with database() as db:
+        if user and user["role"] == "partner":
+            row = db.execute(
+                "SELECT status,image_data FROM menu_items WHERE id=? AND partner_id=?",
+                (menu_item_id, user["id"]),
+            ).fetchone()
+        elif user and user["role"] == "admin":
+            row = db.execute(
+                "SELECT status,image_data FROM menu_items WHERE id=?",
+                (menu_item_id,),
+            ).fetchone()
+        else:
+            row = db.execute(
+                "SELECT status,image_data FROM menu_items WHERE id=? AND status='approved'",
+                (menu_item_id,),
+            ).fetchone()
+    if row is None or not row["image_data"]:
+        raise HTTPException(status_code=404, detail="Food image was not found.")
+    match = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]*={0,2})", row["image_data"])
+    if not match:
+        raise HTTPException(status_code=404, detail="Food image was not found.")
+    image_bytes = base64.b64decode(match.group(2))
+    return Response(content=image_bytes, media_type=f"image/{match.group(1)}", headers={"Cache-Control": "private, no-store"})
 
 
 @app.get("/api/recipes")
@@ -677,26 +710,61 @@ def report_inaccuracy(body: dict, request: Request):
 def partner_items(user=Depends(require_partner)):
     with database() as db:
         rows = db.execute("SELECT * FROM menu_items WHERE partner_id=? ORDER BY updated_at DESC", (user["id"],)).fetchall()
-    return {"menu_items": [row_dict(row) for row in rows]}
+    items = []
+    for row in rows:
+        item = row_dict(row)
+        item["image_url"] = f"/api/menu-items/{row['id']}/image" if row["image_data"] else None
+        item.pop("image_data", None)
+        items.append(item)
+    return {"menu_items": items}
+
+
+def validate_menu_image(image_data):
+    if not image_data:
+        return None
+    if not isinstance(image_data, str) or len(image_data) > 3_000_000:
+        raise HTTPException(status_code=400, detail="Food images must be 2 MB or smaller.")
+    match = re.fullmatch(r"data:image/(jpeg|png|webp);base64,([A-Za-z0-9+/]*={0,2})", image_data)
+    if not match:
+        raise HTTPException(status_code=400, detail="Upload a JPG, PNG, or WebP food image.")
+    try:
+        image_bytes = base64.b64decode(match.group(2), validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(status_code=400, detail="The selected food image is invalid.")
+    if len(image_bytes) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Food images must be 2 MB or smaller.")
+    image_type = match.group(1)
+    valid_signature = (
+        image_bytes.startswith(b"\xff\xd8\xff") if image_type == "jpeg" else
+        image_bytes.startswith(b"\x89PNG\r\n\x1a\n") if image_type == "png" else
+        image_bytes.startswith(b"RIFF") and image_bytes[8:12] == b"WEBP"
+    )
+    if not valid_signature:
+        raise HTTPException(status_code=400, detail="The selected file does not match its image type.")
+    return image_data
 
 
 @app.post("/api/partner/menu-items")
 def create_partner_item(body: dict, user=Depends(require_partner)):
     name = str(body.get("name", "")).strip()
     restaurant_name = str(body.get("restaurant_name", user["display_name"])).strip()
-    if not name or not restaurant_name:
-        raise HTTPException(status_code=400, detail="Enter a restaurant and item name.")
+    ingredients = str(body.get("ingredients", "")).strip()
+    if not name or not restaurant_name or not ingredients:
+        raise HTTPException(status_code=400, detail="Enter the restaurant, item name, and food ingredients.")
+    if len(ingredients) > 2000:
+        raise HTTPException(status_code=400, detail="Keep the ingredient list under 2,000 characters.")
     nutrition = body.get("nutrition", {})
+    image_data = validate_menu_image(body.get("image_data"))
     values = [safe_float(nutrition.get(field, 0), field) for field in NUTRIENT_FIELDS]
     with database() as db:
         cursor = db.execute(
             """INSERT INTO menu_items
-            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,partner_id,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,partner_id,image_data,ingredients_text,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (restaurant_name, name, body.get("category", "Meal"), safe_float(body.get("portion_grams", 100), "portion_grams"),
              *values, int(bool(body.get("vegetarian", True))),
              "Partner submission: " + str(body.get("data_source", "not provided")).strip(),
-             "pending", user["id"], now_text()),
+             "pending", user["id"], image_data, ingredients, now_text()),
         )
         audit(db, user["id"], "submit menu item", "menu_item", cursor.lastrowid, name)
     return {"id": cursor.lastrowid, "status": "pending", "message": "Item sent for administrator review."}
@@ -706,7 +774,13 @@ def create_partner_item(body: dict, user=Depends(require_partner)):
 def pending_items(user=Depends(require_admin)):
     with database() as db:
         rows = db.execute("SELECT * FROM menu_items WHERE status='pending' ORDER BY updated_at").fetchall()
-    return {"menu_items": [row_dict(row) for row in rows]}
+    items = []
+    for row in rows:
+        item = row_dict(row)
+        item["image_url"] = f"/api/menu-items/{row['id']}/image" if row["image_data"] else None
+        item.pop("image_data", None)
+        items.append(item)
+    return {"menu_items": items}
 
 
 @app.post("/api/admin/menu-items/{item_id}/review")

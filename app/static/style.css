@@ -225,6 +225,34 @@ button.secondary:hover{
   margin:0 0 4px;
   font-size:17px}
 
+.menu-photo{
+  display:block;
+  width:100%;
+  height:180px;
+  object-fit:cover;
+  border-radius:10px;
+  margin-bottom:14px}
+
+.image-upload{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  color:#52665e;
+  font-size:13px}
+
+.image-upload input{
+  max-width:100%;
+  padding:7px}
+
+.image-upload small{
+  color:#73827a}
+
+.image-preview{
+  width:min(100%,360px);
+  max-height:220px;
+  object-fit:cover;
+  border-radius:10px}
+
 .muted{
   color:#73827a;
   font-size:13px}
@@ -259,6 +287,11 @@ button.secondary:hover{
   font-size:12px}
 
 .factors{
+  font-size:13px;
+  line-height:1.5;
+  color:#53665d}
+
+.ingredients{
   font-size:13px;
   line-height:1.5;
   color:#53665d}
@@ -312,6 +345,16 @@ button.secondary:hover{
   grid-template-columns:repeat(2,1fr);
   gap:12px;
   margin-top:18px}
+
+.grid-form textarea{
+  grid-column:1/-1;
+  min-height:84px;
+  border:1px solid #d5dfd8;
+  border-radius:9px;
+  padding:10px 12px;
+  color:#17251f;
+  font:inherit;
+  resize:vertical}
 
 .grid-form .nutrient-inputs{
   grid-column:1/-1;

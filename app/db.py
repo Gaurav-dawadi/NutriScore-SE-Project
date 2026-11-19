@@ -92,6 +92,8 @@ def init_db():
                 data_source TEXT NOT NULL,
                 status TEXT NOT NULL DEFAULT 'approved',
                 partner_id INTEGER REFERENCES users(id),
+                image_data TEXT,
+                ingredients_text TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS menu_item_ingredients (
@@ -170,6 +172,11 @@ def init_db():
             CREATE INDEX IF NOT EXISTS idx_logged_meals_user_date ON logged_meals(user_id, eaten_at);
             """
         )
+        menu_columns = {row["name"] for row in db.execute("PRAGMA table_info(menu_items)")}
+        if "image_data" not in menu_columns:
+            db.execute("ALTER TABLE menu_items ADD COLUMN image_data TEXT")
+        if "ingredients_text" not in menu_columns:
+            db.execute("ALTER TABLE menu_items ADD COLUMN ingredients_text TEXT NOT NULL DEFAULT ''")
         # Add the daily-plan fields to databases created by older code versions.
         columns = {row["name"] for row in db.execute("PRAGMA table_info(logged_meals)")}
         if "planned_for" not in columns:
