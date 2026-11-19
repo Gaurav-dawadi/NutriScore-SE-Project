@@ -1,4 +1,4 @@
-import {$, api, esc} from './core.js?v=20261119-5';
+import {$, api, esc} from './core.js?v=20261119-6';
 
 export async function loadHomemadeMeals() {
   const root = $('#homemade-recipes');

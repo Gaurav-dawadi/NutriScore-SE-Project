@@ -60,8 +60,8 @@ export function card(item, title, subtitle) {
     '</b></span>').join('');
   const reasons = (rating.factors || []).concat(rating.warnings || []).map(esc).join('<br>');
   const photo = item.image_url
-    ? '<img class="menu-photo" src="' + esc(item.image_url) + '" alt="Photo of ' + esc(item.name || title || 'food') + '" loading="lazy">'
-    : '';
+    ? '<div class="card-photo-slot"><img class="menu-photo" src="' + esc(item.image_url) + '" alt="Photo of ' + esc(item.name || title || 'food') + '" loading="lazy"></div>'
+    : '<div class="card-photo-slot card-photo-empty" aria-label="Food photo not provided">Food photo not provided</div>';
   const ingredientText = item.ingredients
     ? '<p class="ingredients"><b>Ingredients:</b> ' + esc(item.ingredients) + '</p>'
     : '';
@@ -70,9 +70,9 @@ export function card(item, title, subtitle) {
       esc(title || item.name) + ' at ' + esc(subtitle || item.restaurant_name || 'restaurant') + '"'
     : '"';
 
-  return '<article class="card' + mealLink + '>' + photo + '<b class="grade">' + esc(rating.grade || '—') +
-    '</b><h3>' + esc(title || item.name) + '</h3><div class="muted">' +
-    esc(subtitle || item.restaurant_name || 'Home-cooked meal') + ' · Estimate</div>' + status +
+  return '<article class="card' + mealLink + '>' + photo + '<div class="card-heading"><div class="card-heading-copy"><h3>' +
+    esc(title || item.name) + '</h3><div class="muted">' + esc(subtitle || item.restaurant_name || 'Home-cooked meal') + ' · Estimate</div></div><b class="grade">' +
+    esc(rating.grade || '—') + '</b></div>' + status +
     '<p class="score">Score: <b>' + esc(rating.score || '—') + '/10</b></p>' +
     '<div class="nutrients">' + stats + '</div>' + ingredientText + '<div class="factors">' +
     (reasons || 'Based on recorded nutrition values.') + '</div>' + planButton + '</article>';

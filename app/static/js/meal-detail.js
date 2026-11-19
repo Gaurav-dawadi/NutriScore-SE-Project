@@ -1,4 +1,4 @@
-import {$, api, esc, localDate, notice, post} from './core.js?v=20261119-5';
+import {$, api, esc, localDate, notice, post} from './core.js?v=20261119-6';
 
 const fields = [
   ['calories', 'Calories', 'kcal', 0],
@@ -77,8 +77,8 @@ function renderMeal(meal, user) {
 
 async function loadSharedChrome() {
   const [headerResponse, footerResponse] = await Promise.all([
-    fetch('/static/components/topbar.html?v=20261119-5'),
-    fetch('/static/components/landing-footer.html?v=20261119-5')
+    fetch('/static/components/topbar.html?v=20261119-6'),
+    fetch('/static/components/landing-footer.html?v=20261119-6')
   ]);
   if (!headerResponse.ok || !footerResponse.ok) throw new Error('Could not load the page header or footer.');
   $('#topbar-mount').innerHTML = await headerResponse.text();

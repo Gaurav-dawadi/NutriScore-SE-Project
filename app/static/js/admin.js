@@ -1,5 +1,5 @@
-import {$, api, esc, notice, post} from './core.js?v=20261119-5';
-import {loadIngredients} from './builder.js?v=20261119-5';
+import {$, api, esc, notice, post} from './core.js?v=20261119-6';
+import {loadIngredients} from './builder.js?v=20261119-6';
 
 export function initAdmin() {
   const selectPanel = selected => {

@@ -1,15 +1,15 @@
-import {$, localDate, notice} from './core.js?v=20261119-5';
-import {initAuth, openAuth, refreshMe} from './auth.js?v=20261119-5';
-import {initLanding} from './landing.js?v=20261119-5';
-import {initHomemadeMeals} from './homemade.js?v=20261119-5';
-import {initMenu} from './menu.js?v=20261119-5';
-import {initBuilder, loadIngredients} from './builder.js?v=20261119-5';
-import {initPlan} from './plan.js?v=20261119-5';
-import {initHistory} from './history.js?v=20261119-5';
-import {initProfile} from './profile.js?v=20261119-5';
-import {initPartner, initPartnerProfile} from './partner.js?v=20261119-5';
-import {initAdmin} from './admin.js?v=20261119-5';
-import {initNavigation} from './navigation.js?v=20261119-5';
+import {$, localDate, notice} from './core.js?v=20261119-6';
+import {initAuth, openAuth, refreshMe} from './auth.js?v=20261119-6';
+import {initLanding} from './landing.js?v=20261119-6';
+import {initHomemadeMeals} from './homemade.js?v=20261119-6';
+import {initMenu} from './menu.js?v=20261119-6';
+import {initBuilder, loadIngredients} from './builder.js?v=20261119-6';
+import {initPlan} from './plan.js?v=20261119-6';
+import {initHistory} from './history.js?v=20261119-6';
+import {initProfile} from './profile.js?v=20261119-6';
+import {initPartner, initPartnerProfile} from './partner.js?v=20261119-6';
+import {initAdmin} from './admin.js?v=20261119-6';
+import {initNavigation} from './navigation.js?v=20261119-6';
 
 const components = [
   ['topbar-mount', 'topbar.html'],
@@ -35,7 +35,7 @@ const landingComponents = [
 
 async function mountComponents(items) {
   await Promise.all(items.map(async ([mountId, filename]) => {
-    const response = await fetch('/static/components/' + filename + '?v=20261119-5');
+    const response = await fetch('/static/components/' + filename + '?v=20261119-6');
     if (!response.ok) throw new Error('Could not load page component: ' + filename);
     document.getElementById(mountId).innerHTML = await response.text();
   }));
