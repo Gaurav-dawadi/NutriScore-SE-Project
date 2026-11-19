@@ -1,6 +1,15 @@
 import {$, api, esc, notice, post, showView, state} from './core.js';
 import {loadMenu} from './menu.js';
 
+export async function loadPartnerProfile() {
+  const data = await api('/api/partner/profile');
+  const profile = data.profile || {};
+  $('#partner-profile-form [name=about]').value = profile.about || '';
+  $('#partner-profile-form [name=location]').value = profile.location || '';
+  $('#partner-restaurant-name').textContent = data.display_name;
+  $('#partner-submit').disabled = !profile.about || !profile.location;
+}
+
 export function initPartner() {
   const nutrientLabels = {
     calories: 'Calories', protein_g: 'Protein g', carbohydrates_g: 'Carbohydrates g',
@@ -10,6 +19,19 @@ export function initPartner() {
     '<input name="' + key + '" type="number" min="0" step="0.1" placeholder="' +
     nutrientLabels[key] + ' per serving">'
   ).join('');
+
+  $('#partner-profile-form').addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    try {
+      await api('/api/partner/profile', {
+        method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(Object.fromEntries(form))
+      });
+      await loadPartnerProfile();
+      notice('Restaurant profile saved.');
+    } catch (error) { notice(error.message); }
+  });
 
   $('#partner-form').addEventListener('submit', async event => {
     event.preventDefault();

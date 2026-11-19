@@ -1,5 +1,5 @@
 import {$, localDate, notice} from './core.js';
-import {initAuth, refreshMe} from './auth.js';
+import {initAuth, openAuth, refreshMe} from './auth.js';
 import {initLanding} from './landing.js';
 import {initMenu} from './menu.js';
 import {initBuilder, loadIngredients} from './builder.js';
@@ -56,6 +56,8 @@ async function startApp() {
     $('#plan-date').value = localDate(new Date());
     await refreshMe();
     await loadIngredients();
+    const authMode = new URLSearchParams(window.location.search).get('auth');
+    if (authMode === 'login' || authMode === 'signup') openAuth(authMode);
   } catch (error) {
     notice(error.message);
   }

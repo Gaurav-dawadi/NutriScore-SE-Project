@@ -62,6 +62,12 @@ def init_db():
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
                 expires_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS partner_profiles (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                about TEXT NOT NULL,
+                location TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS ingredients (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 name TEXT NOT NULL UNIQUE,
@@ -208,6 +214,14 @@ def add_demo_users(db):
         db.execute(
             "INSERT OR IGNORE INTO users(email,display_name,password_hash,role,status,created_at) VALUES(?,?,?,?,?,?)",
             (email, name, hash_password(password), role, "active", now_text()),
+        )
+    partner = db.execute("SELECT id FROM users WHERE email=?", ("partner@nutriscore.local",)).fetchone()
+    if partner:
+        db.execute(
+            """INSERT OR IGNORE INTO partner_profiles(user_id,about,location,updated_at)
+               VALUES(?,?,?,?)""",
+            (partner["id"], "A sample restaurant partner profile. Replace this demo information with verified details.",
+             "Beaumont, TX", now_text()),
         )
 
 

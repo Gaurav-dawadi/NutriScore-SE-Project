@@ -65,8 +65,12 @@ export function card(item, title, subtitle) {
   const ingredientText = item.ingredients
     ? '<p class="ingredients"><b>Ingredients:</b> ' + esc(item.ingredients) + '</p>'
     : '';
+  const mealLink = item.id
+    ? ' meal-card" data-meal-id="' + item.id + '" role="link" tabindex="0" aria-label="View details for ' +
+      esc(title || item.name) + ' at ' + esc(subtitle || item.restaurant_name || 'restaurant') + '"'
+    : '"';
 
-  return '<article class="card">' + photo + '<b class="grade">' + esc(rating.grade || '—') +
+  return '<article class="card' + mealLink + '>' + photo + '<b class="grade">' + esc(rating.grade || '—') +
     '</b><h3>' + esc(title || item.name) + '</h3><div class="muted">' +
     esc(subtitle || item.restaurant_name || 'Home-cooked meal') + ' · Estimate</div>' + status +
     '<p class="score">Score: <b>' + esc(rating.score || '—') + '/10</b></p>' +

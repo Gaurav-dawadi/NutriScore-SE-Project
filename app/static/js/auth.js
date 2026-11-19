@@ -3,6 +3,7 @@ import {loadMenu} from './menu.js';
 import {loadPlan} from './plan.js';
 import {loadProfile} from './profile.js';
 import {startCarousel} from './landing.js';
+import {loadPartnerProfile} from './partner.js';
 
 export async function refreshMe() {
   const data = await api('/api/me');
@@ -43,10 +44,11 @@ export async function refreshMe() {
     await loadProfile();
     await loadPlan();
   }
+  if (state.me && state.me.role === 'partner') await loadPartnerProfile();
   await loadMenu();
 }
 
-function openAuth(mode) {
+export function openAuth(mode) {
   state.authPanelOpen = true;
   $('#auth-panel').classList.remove('hidden');
   $('#diner-signup').open = mode === 'signup';

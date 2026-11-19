@@ -36,6 +36,11 @@ def home():
     return FileResponse(STATIC / "index.html")
 
 
+@app.get("/meals/{menu_item_id}", include_in_schema=False)
+def meal_detail_page(menu_item_id: int):
+    return FileResponse(STATIC / "meal.html")
+
+
 @app.get("/api/health")
 def health():
     return {"status": "ok", "application": "NutriScore"}
@@ -232,8 +237,12 @@ def register_partner(body: dict, response: Response):
     email = str(body.get("email", "")).strip().lower()
     name = str(body.get("display_name", "")).strip()
     password = str(body.get("password", ""))
+    about = str(body.get("about", "")).strip()
+    location = str(body.get("location", "")).strip()
     if not email or "@" not in email or not name or len(password) < 8:
         raise HTTPException(status_code=400, detail="Enter a valid email, restaurant name, and password with at least 8 characters.")
+    if not about or len(about) > 1200 or not location or len(location) > 300:
+        raise HTTPException(status_code=400, detail="Enter a restaurant description and location (up to 1,200 and 300 characters).")
     with database() as db:
         if db.execute("SELECT id FROM users WHERE email=?", (email,)).fetchone():
             raise HTTPException(status_code=409, detail="That email is already registered.")
@@ -242,6 +251,10 @@ def register_partner(body: dict, response: Response):
             (email, name, hash_password(password), "partner", "active", now_text()),
         )
         user_id = cursor.lastrowid
+        db.execute(
+            "INSERT INTO partner_profiles(user_id,about,location,updated_at) VALUES(?,?,?,?)",
+            (user_id, about, location, now_text()),
+        )
         audit(db, user_id, "register", "user", user_id, "Partner account created")
     set_session(response, user_id)
     return {"user": {"id": user_id, "email": email, "display_name": name, "role": "partner", "goals": []}}
@@ -282,6 +295,32 @@ def logout(request: Request, response: Response):
 @app.get("/api/me")
 def me(request: Request):
     return {"user": current_user(request, optional=True)}
+
+
+@app.get("/api/partner/profile")
+def get_partner_profile(user=Depends(require_partner)):
+    with database() as db:
+        row = db.execute(
+            "SELECT about,location,updated_at FROM partner_profiles WHERE user_id=?",
+            (user["id"],),
+        ).fetchone()
+    return {"profile": row_dict(row), "display_name": user["display_name"]}
+
+
+@app.put("/api/partner/profile")
+def update_partner_profile(body: dict, user=Depends(require_partner)):
+    about = str(body.get("about", "")).strip()
+    location = str(body.get("location", "")).strip()
+    if not about or len(about) > 1200 or not location or len(location) > 300:
+        raise HTTPException(status_code=400, detail="Enter a restaurant description and location (up to 1,200 and 300 characters).")
+    with database() as db:
+        db.execute(
+            """INSERT INTO partner_profiles(user_id,about,location,updated_at) VALUES(?,?,?,?)
+               ON CONFLICT(user_id) DO UPDATE SET about=excluded.about,location=excluded.location,updated_at=excluded.updated_at""",
+            (user["id"], about, location, now_text()),
+        )
+        audit(db, user["id"], "update partner profile", "partner_profile", user["id"])
+    return {"profile": {"about": about, "location": location}, "display_name": user["display_name"]}
 
 
 @app.get("/api/profile")
@@ -365,9 +404,23 @@ def get_menu_item(menu_item_id: int, request: Request):
             ).fetchone()
         else:
             row = db.execute("SELECT * FROM menu_items WHERE id=? AND status='approved'", (menu_item_id,)).fetchone()
+        partner = None
+        if row is not None and row["partner_id"] is not None:
+            partner = db.execute(
+                """SELECT users.display_name,partner_profiles.about,partner_profiles.location
+                   FROM users LEFT JOIN partner_profiles ON partner_profiles.user_id=users.id
+                   WHERE users.id=?""",
+                (row["partner_id"],),
+            ).fetchone()
     if row is None:
         raise HTTPException(status_code=404, detail="Menu item was not found.")
-    return estimate_menu_item(row, goals_for(user))
+    result = estimate_menu_item(row, goals_for(user))
+    result["partner"] = ({
+        "name": partner["display_name"],
+        "about": partner["about"] or "",
+        "location": partner["location"] or "",
+    } if partner else None)
+    return result
 
 
 @app.get("/api/menu-items/{menu_item_id}/image", include_in_schema=False)
@@ -747,16 +800,22 @@ def validate_menu_image(image_data):
 @app.post("/api/partner/menu-items")
 def create_partner_item(body: dict, user=Depends(require_partner)):
     name = str(body.get("name", "")).strip()
-    restaurant_name = str(body.get("restaurant_name", user["display_name"])).strip()
+    restaurant_name = user["display_name"]
     ingredients = str(body.get("ingredients", "")).strip()
-    if not name or not restaurant_name or not ingredients:
-        raise HTTPException(status_code=400, detail="Enter the restaurant, item name, and food ingredients.")
+    if not name or not ingredients:
+        raise HTTPException(status_code=400, detail="Enter the menu item name and food ingredients.")
     if len(ingredients) > 2000:
         raise HTTPException(status_code=400, detail="Keep the ingredient list under 2,000 characters.")
     nutrition = body.get("nutrition", {})
     image_data = validate_menu_image(body.get("image_data"))
     values = [safe_float(nutrition.get(field, 0), field) for field in NUTRIENT_FIELDS]
     with database() as db:
+        profile = db.execute(
+            "SELECT 1 FROM partner_profiles WHERE user_id=? AND trim(about)<>'' AND trim(location)<>''",
+            (user["id"],),
+        ).fetchone()
+        if not profile:
+            raise HTTPException(status_code=400, detail="Complete your restaurant description and location before submitting meals.")
         cursor = db.execute(
             """INSERT INTO menu_items
             (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,partner_id,image_data,ingredients_text,updated_at)

@@ -24,6 +24,11 @@ export function initMenu() {
   });
 
   $('#menu-results').addEventListener('click', async event => {
+    const mealCard = event.target.closest('.meal-card[data-meal-id]');
+    if (mealCard && !event.target.closest('button, a')) {
+      window.location.href = '/meals/' + mealCard.dataset.mealId;
+      return;
+    }
     const button = event.target.closest('.log-restaurant');
     if (!button || !needDiner()) return;
     try {
@@ -36,5 +41,21 @@ export function initMenu() {
       notice('Meal added to the daily plan.');
       await loadPlan();
     } catch (error) { notice(error.message); }
+  });
+
+  $('#guest-restaurant-results').addEventListener('click', event => {
+    const mealCard = event.target.closest('.meal-card[data-meal-id]');
+    if (mealCard && !event.target.closest('button, a')) {
+      window.location.href = '/meals/' + mealCard.dataset.mealId;
+    }
+  });
+
+  ['#menu-results', '#guest-restaurant-results'].forEach(selector => {
+    $(selector).addEventListener('keydown', event => {
+      const mealCard = event.target.closest('.meal-card[data-meal-id]');
+      if (!mealCard || event.target !== mealCard || !['Enter', ' '].includes(event.key)) return;
+      event.preventDefault();
+      window.location.href = '/meals/' + mealCard.dataset.mealId;
+    });
   });
 }
