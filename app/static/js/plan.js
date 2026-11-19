@@ -1,4 +1,5 @@
-import {$, api, card, esc, needLogin, notice, nutritionTotals} from './core.js?v=20261119-8';
+import {$, api, needLogin, notice, nutritionTotals} from './core.js?v=20261119-9';
+import {dailyMealCard} from './meal-card.js?v=20261119-9';
 
 export async function loadPlan() {
   if (!needLogin()) return;
@@ -19,15 +20,16 @@ export async function loadPlan() {
       const repetitionControl = meal.recurring_meal_id
         ? '<button class="secondary stop-repeat" data-id="' + meal.recurring_meal_id + '">Stop repeating</button>'
         : '<button class="secondary delete-plan" data-id="' + meal.id + '">Remove</button>';
-      return '<div class="plan-entry">' + card(
-        {nutrition: meal.nutrition, score: meal.score, grade: meal.grade},
-        meal.title + ' · ' + meal.meal_type,
-        meal.source_type + ' · ' + meal.data_source
-      ) + '<div class="plan-actions"><span class="status-pill status-' + esc(meal.status) + '">' +
-        esc(status) + '</span><button class="mark-eaten" data-id="' + meal.id +
+      const actions = '<button class="mark-eaten" data-id="' + meal.id +
         '" data-servings="' + meal.consumed_servings + '">I ate this</button>' +
         '<button class="secondary mark-skipped" data-id="' + meal.id + '">I did not eat this</button>' +
-        repetitionControl + '</div></div>';
+        repetitionControl;
+      return dailyMealCard(meal, {
+        title: meal.title + ' · ' + meal.meal_type,
+        subtitle: meal.source_type + ' · ' + meal.data_source,
+        statusLabel: status,
+        actions
+      });
     }).join('') : '<p>No meals planned for this day. Add a restaurant meal or build one.</p>';
   } catch (error) { notice(error.message); }
 }

@@ -1,4 +1,5 @@
-import {$, api, card, esc, localDate, needLogin, notice, nutritionTotals} from './core.js?v=20261119-8';
+import {$, api, localDate, needLogin, notice, nutritionTotals} from './core.js?v=20261119-9';
+import {dailyMealCard} from './meal-card.js?v=20261119-9';
 
 export function initHistory() {
   $('#load-history').addEventListener('click', async () => {
@@ -19,11 +20,11 @@ export function initHistory() {
         const entries = meals.map(meal => {
           const label = meal.status === 'eaten' ? 'Eaten (' + meal.consumed_servings + ' servings)' :
             meal.status === 'skipped' ? 'Not eaten' : 'Planned, no decision recorded';
-          return '<div class="history-entry"><div class="status-pill status-' + esc(meal.status) + '">' +
-            esc(label) + '</div>' + card(
-              {nutrition: meal.nutrition, score: meal.score, grade: meal.grade},
-              meal.title + ' · ' + meal.meal_type, meal.source_type
-            ) + '</div>';
+          return dailyMealCard(meal, {
+            title: meal.title + ' · ' + meal.meal_type,
+            subtitle: meal.source_type,
+            statusLabel: label
+          });
         }).join('');
         const heading = new Date(day + 'T00:00:00').toLocaleDateString(undefined, {
           weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'

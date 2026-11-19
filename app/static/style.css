@@ -689,7 +689,7 @@ button.secondary:hover{
 .grid-form button{
   justify-self:start}
 
-.plan-entry,.history-day{
+.history-day{
   border:1px solid #e2e9e3;
   border-radius:14px;
   padding:16px;
@@ -700,7 +700,10 @@ button.secondary:hover{
   flex-wrap:wrap;
   align-items:center;
   gap:8px;
-  margin-top:10px}
+  margin-top:12px}
+
+.daily-meal-card .plan-actions{margin-top:auto;padding-top:14px}
+.daily-meal-card .factors{margin-top:10px}
 
 .status-pill{
   display:inline-block;
@@ -722,9 +725,6 @@ button.secondary:hover{
 
 .history-day>h3{
   margin-top:0}
-
-.history-entry{
-  min-width:0}
 
 .repeat-choice{
   display:flex;
