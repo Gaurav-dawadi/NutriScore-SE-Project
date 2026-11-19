@@ -1,5 +1,5 @@
-import {$, needLogin, showView} from './core.js?v=20261119-7';
-import {loadPlan} from './plan.js?v=20261119-7';
+import {$, needLogin, showView} from './core.js?v=20261119-8';
+import {loadPlan} from './plan.js?v=20261119-8';
 
 export function initNavigation() {
   document.querySelectorAll('.tab').forEach(button => button.addEventListener('click', () => {

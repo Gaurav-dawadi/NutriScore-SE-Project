@@ -1,5 +1,7 @@
-import {$, api, notice, post, showView, state} from './core.js?v=20261119-7';
-import {loadMenu} from './menu.js?v=20261119-7';
+import {$, api, notice, post, showView, state} from './core.js?v=20261119-8';
+import {loadMenu} from './menu.js?v=20261119-8';
+
+let partnerProfileComplete = false;
 
 export async function loadPartnerProfile() {
   const data = await api('/api/partner/profile');
@@ -7,10 +9,9 @@ export async function loadPartnerProfile() {
   $('#partner-profile-form [name=about]').value = profile.about || '';
   $('#partner-profile-form [name=location]').value = profile.location || '';
   $('#partner-restaurant-name').textContent = data.display_name;
-  const complete = !!(profile.about?.trim() && profile.location?.trim());
-  $('#partner-submit').disabled = !complete;
-  $('#partner-profile-required').classList.toggle('hidden', complete);
-  return complete;
+  partnerProfileComplete = !!(profile.about?.trim() && profile.location?.trim());
+  $('#partner-profile-required').classList.toggle('hidden', partnerProfileComplete);
+  return partnerProfileComplete;
 }
 
 export function initPartnerProfile() {
@@ -40,6 +41,11 @@ export function initPartner() {
 
   $('#partner-form').addEventListener('submit', async event => {
     event.preventDefault();
+    if (!partnerProfileComplete) {
+      notice('Complete your restaurant profile before submitting a menu item.');
+      showView('partner-profile');
+      return;
+    }
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const nutrition = {};
