@@ -4,170 +4,24 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>NutriScore — Meal Nutrition Estimator</title>
-  <link rel="stylesheet" href="/static/style.css?v=20261118-7">
+  <link rel="stylesheet" href="/static/style.css?v=20261119-1">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/">NutriScore</a>
-    <div class="nav-actions">
-      <div id="account" class="account hidden"></div>
-      <button id="nav-login" class="secondary">Login</button>
-      <button id="nav-signup">Sign up</button>
-      <button id="logout" class="secondary hidden">Logout</button>
-    </div>
-  </header>
+  <div id="topbar-mount"></div>
   <main>
-    <section id="auth-panel" class="panel auth-panel hidden">
-      <button id="auth-close" class="secondary auth-close" type="button" aria-label="Close sign-in panel">×</button>
-      <div><h2>Welcome</h2><p>Sign in to save meals, track your week, and set nutrition goals.</p></div>
-      <form id="login-form" class="inline-form">
-        <input name="email" type="email" placeholder="Email" required>
-        <input name="password" type="password" placeholder="Password" required>
-        <button>Sign in</button>
-      </form>
-      <details id="diner-signup"><summary>Create a diner account</summary>
-        <form id="register-form" class="inline-form">
-          <input name="display_name" placeholder="Your name" required>
-          <input name="email" type="email" placeholder="Email" required>
-          <input name="password" type="password" minlength="8" placeholder="Password (8+ characters)" required>
-          <button>Create account</button>
-        </form>
-      </details>
-      <details id="partner-signup"><summary>Create a restaurant partner account</summary>
-        <form id="partner-register-form" class="inline-form">
-          <input name="display_name" placeholder="Restaurant name" required>
-          <input name="email" type="email" placeholder="Email" required>
-          <input name="password" type="password" minlength="8" placeholder="Password (8+ characters)" required>
-          <button>Create partner account</button>
-        </form>
-      </details>
-      <p class="demo">Demo diner: diner@nutriscore.local / diner123</p>
-    </section>
-
-    <section id="guest-home" class="guest-home">
-      <section class="carousel" aria-label="NutriScore highlights">
-        <div class="carousel-track">
-          <article class="carousel-slide active" data-slide="0" aria-hidden="false">
-            <div class="slide-copy">
-              <p class="eyebrow">FOOD, MADE CLEARER</p>
-              <h1>Understand your meal.<br><em>Choose with confidence.</em></h1>
-              <p>Compare nutrition estimates for restaurant meals and home-cooked recipes. Scores are informational estimates, not medical advice.</p>
-              <a class="button-link" href="#guest-restaurants">Explore meals</a>
-            </div>
-            <img class="carousel-image" src="https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1100&q=85" alt="Colorful bowl of fresh vegetables and grains">
-            <div class="hero-score"><strong>1–10</strong><span>nutrition score</span><small>with an easy A–F grade</small></div>
-          </article>
-          <article class="carousel-slide" data-slide="1" aria-hidden="true">
-            <div class="slide-copy">
-              <p class="eyebrow">FIND YOUR NEXT FAVORITE</p>
-              <h1>Good food choices start with <em>knowing what’s on your plate.</em></h1>
-              <p>Browse restaurant dishes with clear nutrition estimates and simple food-quality scores.</p>
-              <a class="button-link" href="#guest-restaurants">Browse restaurant meals</a>
-            </div>
-            <img class="carousel-image" src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=1100&q=85" alt="A table set with a variety of prepared dishes">
-          </article>
-          <article class="carousel-slide" data-slide="2" aria-hidden="true">
-            <div class="slide-copy">
-              <p class="eyebrow">MADE AT HOME</p>
-              <h1>Your kitchen, your ingredients, <em>your choices.</em></h1>
-              <p>Build a meal from ingredients and get a nutrition estimate that helps you make an informed choice.</p>
-              <button class="slide-signup" type="button" data-open-auth="signup">Get started</button>
-            </div>
-            <img class="carousel-image" src="https://images.unsplash.com/photo-1547592180-85f173990554?auto=format&fit=crop&w=1100&q=85" alt="A wholesome homemade meal with vegetables">
-          </article>
-        </div>
-        <div class="carousel-controls">
-          <button id="carousel-prev" class="carousel-arrow secondary" type="button" aria-label="Previous slide">‹</button>
-          <div id="carousel-dots" class="carousel-dots" aria-label="Choose a slide">
-            <button class="carousel-dot active" type="button" data-slide-to="0" aria-label="Slide 1" aria-current="true"></button>
-            <button class="carousel-dot" type="button" data-slide-to="1" aria-label="Slide 2" aria-current="false"></button>
-            <button class="carousel-dot" type="button" data-slide-to="2" aria-label="Slide 3" aria-current="false"></button>
-          </div>
-          <button id="carousel-next" class="carousel-arrow secondary" type="button" aria-label="Next slide">›</button>
-        </div>
-      </section>
-
-      <section id="guest-restaurants" class="landing-section">
-        <div class="landing-heading"><div><p class="eyebrow">FROM LOCAL MENUS</p><h2>Restaurant meals</h2><p>Browse approved menu items with nutrition estimates.</p></div></div>
-        <div id="guest-restaurant-results" class="cards landing-cards"></div>
-      </section>
-
-      <section id="guest-homemade" class="landing-section">
-        <div class="landing-heading"><div><p class="eyebrow">FROM YOUR KITCHEN</p><h2>Homemade meals</h2><p>Sample meal ideas. Sign in to build and estimate your own meal.</p></div></div>
-        <div class="idea-grid">
-          <article class="idea-card"><img src="https://images.unsplash.com/photo-1490645935967-10de6ba17061?auto=format&fit=crop&w=800&q=80" alt="Colorful lentil and vegetable bowl" loading="lazy"><div><span class="idea-label">MEAL IDEA</span><h3>Garden lentil bowl</h3><p>Lentils, greens, roasted vegetables, and a squeeze of lemon.</p></div></article>
-          <article class="idea-card"><img src="https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=800&q=80" alt="Home-cooked chicken and vegetables" loading="lazy"><div><span class="idea-label">MEAL IDEA</span><h3>Herb chicken and rice</h3><p>A comforting plate with herbs and colorful vegetables.</p></div></article>
-          <article class="idea-card"><img src="https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&w=800&q=80" alt="Bowl of oats topped with fruit" loading="lazy"><div><span class="idea-label">MEAL IDEA</span><h3>Berry overnight oats</h3><p>Oats, yogurt, berries, and nuts prepared for an easy morning.</p></div></article>
-        </div>
-        <button class="secondary landing-cta" type="button" data-open-auth="signup">Build your own meal</button>
-      </section>
-
-      <footer class="landing-footer">
-        <div class="footer-brand"><a class="brand" href="#guest-home">NutriScore</a><p>Clearer information for everyday food choices.</p></div>
-        <div class="footer-links"><h3>Explore</h3><a href="#guest-restaurants">Restaurant meals</a><a href="#guest-homemade">Homemade meals</a><button type="button" data-open-auth="signup">Create an account</button></div>
-        <div class="footer-newsletter"><h3>Get food updates</h3><p>Sign up for occasional tips and product news.</p><form id="newsletter-form" class="newsletter-form"><input type="email" name="email" placeholder="Email address" aria-label="Email address" required><button>Subscribe</button></form><small>Demo form only; email addresses are not stored.</small></div>
-        <div class="footer-bottom"><span>© NutriScore</span><span>Nutrition scores are estimates, not medical advice.</span><span><a href="#guest-home">Back to top ↑</a></span></div>
-      </footer>
-    </section>
-
-    <nav id="app-tabs" class="tabs hidden" aria-label="Application sections">
-      <button class="tab active" data-view="restaurants">Restaurant meals</button>
-      <button class="tab diner-only requires-login auth-hidden" data-view="builder">Build a meal</button>
-      <button class="tab diner-only requires-login auth-hidden" data-view="plan">Daily plan</button>
-      <button class="tab diner-only requires-login auth-hidden" data-view="history">History</button>
-      <button class="tab requires-login diner-only auth-hidden" data-view="profile">Food preferences</button>
-      <button class="tab role-tab hidden" data-view="partner">Submit a menu item</button>
-      <button class="tab role-tab hidden" data-view="admin">Admin</button>
-    </nav>
-    <section id="restaurants" class="view panel hidden">
-      <div class="section-head"><div><p class="eyebrow">MENU LOOKUP</p><h2>Restaurant meals</h2></div></div>
-      <form id="menu-search" class="search"><input name="search" placeholder="Search a meal or restaurant"><button>Search</button></form>
-      <div id="menu-results" class="cards"></div>
-    </section>
-    <section id="builder" class="view panel hidden diner-only requires-login auth-hidden">
-      <p class="eyebrow">HOME-COOKED</p><h2>Build a meal</h2>
-      <div class="builder-controls">
-        <label>Ingredient<select id="ingredient-select"></select></label>
-        <label>Amount in grams<input id="ingredient-grams" type="number" min="1" value="100"></label>
-        <button id="add-ingredient">Add ingredient</button>
-        <label>Servings<input id="servings" type="number" min="1" max="50" value="1"></label>
-        <label>Meal type<select id="meal-type"><option>breakfast</option><option>lunch</option><option>dinner</option><option selected>snack</option></select></label>
-      </div>
-      <ul id="ingredient-list" class="ingredient-list"></ul>
-      <div class="actions"><button id="calculate">Estimate nutrition and score</button><input id="meal-title" placeholder="Meal name"><button id="log-home" class="secondary">Add to daily plan</button><button id="save-recipe" class="secondary">Save recipe</button></div>
-      <div id="meal-result"></div>
-    </section>
-    <section id="plan" class="view panel hidden diner-only requires-login auth-hidden"><p class="eyebrow">DAILY PLAN</p><h2>Plan and record your meals</h2>
-      <p>Adding a meal marks it as planned. Mark it eaten or not eaten when the day is over. Only eaten meals count toward daily calories.</p>
-      <div class="actions"><label>Day<input id="plan-date" type="date"></label><label>Servings planned<input id="planned-servings" type="number" min="0.1" max="20" step="0.1" value="1"></label><button id="load-plan">Show this day</button></div>
-      <label class="repeat-choice"><input id="repeat-daily" type="checkbox" checked> Repeat meals I add every day until I stop them</label>
-      <p class="muted">Each new day starts as planned, so you can make a fresh eaten or not eaten choice.</p>
-      <div id="day-summary" class="result"></div><div id="plan-results" class="cards"></div>
-    </section>
-    <section id="history" class="view panel hidden diner-only requires-login auth-hidden"><p class="eyebrow">YOUR TRACKER</p><h2>History through yesterday</h2><p>Each day shows meals marked eaten and meals marked not eaten.</p><div class="actions"><button id="load-history">Refresh history</button><button id="load-summary" class="secondary">Weekly summary</button></div><div id="summary"></div><div id="history-results"></div></section>
-    <section id="profile" class="view panel hidden requires-login diner-only auth-hidden"><p class="eyebrow">PERSONALIZE</p><h2>Food preferences</h2><p>Choose preferences to personalize meal scores and dietary warnings.</p>
-      <form id="profile-form"><label>Display name<input name="display_name"></label>
-      <div class="checks">
-        <label><input type="checkbox" value="low_sodium"> Lower sodium</label><label><input type="checkbox" value="high_protein"> Higher protein</label>
-        <label><input type="checkbox" value="low_sugar"> Lower sugar</label><label><input type="checkbox" value="low_fat"> Lower fat</label>
-        <label><input type="checkbox" value="vegetarian"> Vegetarian</label>
-      </div><button>Save goals</button></form></section>
-    <section id="partner" class="view panel hidden"><p class="eyebrow">PARTNER PORTAL</p><h2>Submit a menu item</h2>
-      <p>Add a dish to your restaurant’s menu. It appears in Restaurant meals as pending until an administrator approves it.</p>
-      <form id="partner-form" class="grid-form"><input name="restaurant_name" placeholder="Restaurant name" required><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source"><textarea name="ingredients" placeholder="Ingredients, separated by commas" maxlength="2000" required></textarea>
-      <label><input name="vegetarian" type="checkbox" checked> Vegetarian</label>
-      <label class="image-upload">Food photo (optional)<input id="partner-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, or WebP; up to 2 MB.</small></label>
-      <img id="partner-image-preview" class="image-preview hidden" alt="Selected food photo preview">
-      <div class="nutrient-inputs"></div><button>Submit for review</button></form><div id="partner-results"></div>
-    </section>
-    <section id="admin" class="view panel hidden"><p class="eyebrow">ADMINISTRATION</p><h2>Review and manage</h2>
-      <div class="actions"><button id="pending-load">Load menu submissions</button><button id="users-load" class="secondary">Load users</button><button id="reports-load" class="secondary">Load issue reports</button></div>
-      <div id="admin-results"></div>
-      <h3>Import ingredient data</h3><p>CSV columns: name, category, calories, protein_g, carbohydrates_g, fat_g, sugar_g, sodium_mg, vegetarian, source.</p>
-      <form id="ingredient-import"><input type="file" name="file" accept=".csv" required><button>Import CSV</button></form>
-    </section>
-    <footer id="app-footer" class="hidden">Nutrition values and scores are estimates. Starter data is illustrative and should be replaced with reviewed food data.</footer>
+    <div id="auth-panel-mount"></div>
+    <div id="guest-home-mount"></div>
+    <div id="app-tabs-mount"></div>
+    <div id="restaurants-view-mount"></div>
+    <div id="builder-view-mount"></div>
+    <div id="daily-plan-view-mount"></div>
+    <div id="history-view-mount"></div>
+    <div id="profile-view-mount"></div>
+    <div id="partner-view-mount"></div>
+    <div id="admin-view-mount"></div>
+    <div id="app-footer-mount"></div>
     <div id="notice" role="status" aria-live="polite"></div>
   </main>
-  <script src="/static/app.js?v=20261118-10"></script>
-</body></html>
+  <script type="module" src="/static/js/app.js?v=20261119-1"></script>
+</body>
+</html>

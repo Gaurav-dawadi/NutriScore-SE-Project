@@ -1,0 +1,13 @@
+<section id="builder" class="view panel hidden diner-only requires-login auth-hidden">
+      <p class="eyebrow">HOME-COOKED</p><h2>Build a meal</h2>
+      <div class="builder-controls">
+        <label>Ingredient<select id="ingredient-select"></select></label>
+        <label>Amount in grams<input id="ingredient-grams" type="number" min="1" value="100"></label>
+        <button id="add-ingredient">Add ingredient</button>
+        <label>Servings<input id="servings" type="number" min="1" max="50" value="1"></label>
+        <label>Meal type<select id="meal-type"><option>breakfast</option><option>lunch</option><option>dinner</option><option selected>snack</option></select></label>
+      </div>
+      <ul id="ingredient-list" class="ingredient-list"></ul>
+      <div class="actions"><button id="calculate">Estimate nutrition and score</button><input id="meal-title" placeholder="Meal name"><button id="log-home" class="secondary">Add to daily plan</button><button id="save-recipe" class="secondary">Save recipe</button></div>
+      <div id="meal-result"></div>
+    </section>

@@ -1,0 +1,8 @@
+<section id="partner" class="view panel hidden"><p class="eyebrow">PARTNER PORTAL</p><h2>Submit a menu item</h2>
+      <p>Add a dish to your restaurant’s menu. It appears in Restaurant meals as pending until an administrator approves it.</p>
+      <form id="partner-form" class="grid-form"><input name="restaurant_name" placeholder="Restaurant name" required><input name="name" placeholder="Menu item name" required><input name="category" placeholder="Category"><input name="portion_grams" type="number" placeholder="Portion grams" value="100"><input name="data_source" placeholder="Nutrition source"><textarea name="ingredients" placeholder="Ingredients, separated by commas" maxlength="2000" required></textarea>
+      <label><input name="vegetarian" type="checkbox" checked> Vegetarian</label>
+      <label class="image-upload">Food photo (optional)<input id="partner-image" name="image" type="file" accept="image/jpeg,image/png,image/webp"><small>JPG, PNG, or WebP; up to 2 MB.</small></label>
+      <img id="partner-image-preview" class="image-preview hidden" alt="Selected food photo preview">
+      <div class="nutrient-inputs"></div><button>Submit for review</button></form><div id="partner-results"></div>
+    </section>
