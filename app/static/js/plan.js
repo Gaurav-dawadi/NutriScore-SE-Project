@@ -1,5 +1,5 @@
-import {$, api, needLogin, notice, nutritionTotals} from './core.js?v=20261119-10';
-import {dailyMealCard} from './meal-card.js?v=20261119-10';
+import {$, api, needLogin, notice, nutritionTotals} from './core.js?v=20261206-2';
+import {dailyMealCard} from './meal-card.js?v=20261206-2';
 
 export async function loadPlan() {
   if (!needLogin()) return;

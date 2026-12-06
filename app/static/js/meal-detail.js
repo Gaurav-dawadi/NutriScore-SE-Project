@@ -1,4 +1,4 @@
-import {$, api, esc, localDate, notice, post} from './core.js?v=20261119-10';
+import {$, api, esc, localDate, notice, post} from './core.js?v=20261206-2';
 
 const fields = [
   ['calories', 'Calories', 'kcal', 0],
@@ -71,14 +71,14 @@ function renderMeal(meal, user) {
     '<section class="detail-section"><h2>Ingredients</h2><p>' + esc(meal.ingredients || 'Ingredients were not provided.') + '</p></section>' +
     '<section class="detail-section"><h2>Nutrition per serving</h2><div class="detail-nutrients">' + nutrientRows(nutrition) + '</div></section>' +
     '<section class="detail-section"><h2>How this score was estimated</h2>' + factorContent + '</section>' +
-    planning +
-    '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
+    planning
 }
+// '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
 
 async function loadSharedChrome() {
   const [headerResponse, footerResponse] = await Promise.all([
-    fetch('/static/components/topbar.html?v=20261119-10'),
-    fetch('/static/components/landing-footer.html?v=20261119-10')
+    fetch('/static/components/topbar.html?v=20261206-2'),
+    fetch('/static/components/landing-footer.html?v=20261206-2')
   ]);
   if (!headerResponse.ok || !footerResponse.ok) throw new Error('Could not load the page header or footer.');
   $('#topbar-mount').innerHTML = await headerResponse.text();

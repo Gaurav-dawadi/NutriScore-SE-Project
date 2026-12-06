@@ -374,43 +374,107 @@ main{
   padding:28px;
   box-shadow:0 8px 28px #18352708}
 
-.auth-panel{
+.auth-dialog{
+  width:min(440px,calc(100vw - 32px));
+  max-width:none;
+  max-height:calc(100vh - 32px);
+  padding:0;
+  overflow:visible;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:inherit}
+
+.auth-dialog[open]{display:block}
+
+.auth-dialog::backdrop{
+  background:rgb(0 0 0 / 50%)}
+
+.auth-dialog-card{
   position:relative;
-  display:grid;
-  grid-template-columns:1fr 1.3fr;
-  gap:16px 32px;
-  align-items:center}
+  max-width:none;
+  margin:0;
+  padding:24px 26px 22px;
+  border:1px solid #e4e7ed;
+  border-radius:8px;
+  box-shadow:0 2px 12px rgb(0 0 0 / 12%)}
 
 .auth-close{
   position:absolute;
-  top:14px;
-  right:14px;
-  width:36px;
-  min-height:36px;
+  top:12px;
+  right:12px;
+  width:30px;
+  min-height:30px;
   padding:0;
-  border-radius:50%;
+  border-radius:4px;
+  background:transparent;
+  color:#909399;
   font-size:22px;
   line-height:1}
 
-.auth-panel h2,.panel h2{
+.auth-close:hover{background:#f2f3f5;color:#606266}
+
+.auth-dialog-header{padding-right:24px;margin-bottom:18px}
+
+.auth-kicker{
+  margin:0 0 7px!important;
+  color:#7b838d!important;
+  font-size:10px;
+  font-weight:750;
+  letter-spacing:1.2px}
+
+.auth-dialog-card h2,.panel h2{
   margin:0 0 8px;
   font-size:25px}
 
-.auth-panel p{
+.auth-dialog-card p{
   color:#66776f;
   margin:4px 0}
+
+.auth-mode-switch{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:4px;
+  padding:4px;
+  margin:0 0 18px;
+  border-radius:5px;
+  background:#f2f3f5}
+
+.auth-mode-button,.auth-role-button{
+  min-height:36px;
+  padding:8px 10px;
+  border-radius:4px;
+  background:transparent;
+  color:#606266}
+
+.auth-mode-button:hover,.auth-role-button:hover{background:#e7f1eb;color:#23744e}
+
+.auth-mode-button.active,.auth-role-button.active{
+  background:#fff;
+  color:#23744e;
+  box-shadow:0 1px 3px rgb(0 0 0 / 12%)}
+
+.auth-role-switch{display:flex;gap:8px;margin:8px 0 16px}
+.auth-role-button{flex:1;border:1px solid #dcdfe6;background:#fff}
+.auth-role-button.active{border-color:#23744e;background:#eef7f0}
+.auth-section-label{font-size:13px;color:#606266!important;margin:0 0 6px!important}
+
+.auth-dialog-card .auth-form{
+  display:grid;
+  grid-template-columns:1fr;
+  gap:12px;
+  align-items:stretch}
+
+.auth-dialog-card .auth-form input{width:100%;min-height:42px;border-radius:5px}
+.auth-dialog-card .auth-form button{width:100%;min-height:42px;border-radius:5px}
+.partner-signup-note{grid-column:1/-1;font-size:13px;line-height:1.45}
+.auth-dialog-card .demo{margin:16px 0 0;font-size:12px!important;color:#7c8b84!important}
 
 .inline-form,.search,.actions,.builder-controls{
   display:flex;
   gap:10px;
   align-items:end;
   flex-wrap:wrap}
-
-.auth-panel details,.auth-panel .demo{
-  grid-column:1/-1}
-
-.auth-panel details form{
-  margin-top:12px}
 
 .demo{
   font-size:12px!important;
@@ -837,11 +901,7 @@ footer.landing-footer{
   text-overflow:ellipsis;
   white-space:nowrap}
 
-.auth-panel{
-  grid-template-columns:1fr}
-
-.auth-panel details,.auth-panel .demo{
-  grid-column:auto}
+.auth-dialog-card{padding:22px 20px 20px}
 
 .panel{
   padding:20px}
