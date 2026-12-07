@@ -39,7 +39,7 @@ def _provider_details(error):
 
 
 def load_project_env():
-    """Read scanner settings from the project-root .env without overriding shell env."""
+    """Read Ollama settings from the project-root .env without overriding shell env."""
     env_path = Path(__file__).resolve().parent.parent / ".env"
     if not env_path.is_file():
         return
@@ -51,7 +51,7 @@ def load_project_env():
             line = line[7:].lstrip()
         name, separator, value = line.partition("=")
         name = name.strip()
-        if not separator or name not in {"NUTRISCORE_VISION_MODEL", "OLLAMA_BASE_URL"}:
+        if not separator or name not in {"NUTRISCORE_VISION_MODEL", "NUTRISCORE_COACH_MODEL", "OLLAMA_BASE_URL"}:
             continue
         value = value.strip()
         if len(value) >= 2 and value[0] == value[-1] and value[0] in {"'", '"'}:

@@ -1,0 +1,23 @@
+<section id="coach" class="view panel hidden diner-only requires-login auth-hidden">
+  <p class="eyebrow">PERSONALIZED FOOD HELP</p>
+  <h2>AI meal coach</h2>
+  <p>Ask about meals that fit your goals. Suggestions come from approved restaurant meals, shared homemade recipes, your diner goals, and recent meal history.</p>
+  <p class="muted coach-privacy">Your question and a summary of your goals, recent meals, and available food options are sent to the Ollama server configured for this project. NutriScore does not save coach questions or replies.</p>
+  <div class="coach-prompts" aria-label="Example questions">
+    <button class="secondary coach-prompt" type="button" data-question="Suggest a high-protein meal for me.">High-protein idea</button>
+    <button class="secondary coach-prompt" type="button" data-question="Find a vegetarian dinner that fits my goals.">Vegetarian dinner</button>
+    <button class="secondary coach-prompt" type="button" data-question="What lower-sodium options can I choose?">Lower-sodium options</button>
+  </div>
+  <form id="meal-coach-form" class="meal-coach-form">
+    <label for="meal-coach-question">What would you like help with?</label>
+    <textarea id="meal-coach-question" maxlength="600" rows="3" required placeholder="For example: Help me choose a filling lunch that fits my goals."></textarea>
+    <button id="ask-meal-coach" type="submit">Ask the meal coach</button>
+  </form>
+  <p id="meal-coach-status" class="muted" role="status" aria-live="polite"></p>
+  <section id="meal-coach-response" class="meal-coach-response hidden" aria-live="polite">
+    <h3>Coach response</h3>
+    <p id="meal-coach-answer" class="coach-answer"></p>
+    <div id="meal-coach-recommendations" class="cards"></div>
+    <p id="meal-coach-disclaimer" class="muted"></p>
+  </section>
+</section>

@@ -1,4 +1,4 @@
-import {esc, fields, state} from './core.js?v=20261206-2';
+import {esc, fields, state} from './core.js?v=20261207-1';
 
 function nutrientTiles(nutrition = {}) {
   return Object.keys(fields).map(key => '<span>' + fields[key] + '<br><b>' +
@@ -8,7 +8,8 @@ function nutrientTiles(nutrition = {}) {
 
 function photoSlot(item, altName) {
   return item.image_url
-    ? '<div class="card-photo-slot"><img class="menu-photo" src="' + esc(item.image_url) + '" alt="Photo of ' + esc(altName) + '" loading="lazy"></div>'
+    ? '<div class="card-photo-slot"><img class="menu-photo" src="' + esc(item.image_url) + '" alt="' +
+      (item.image_illustrative ? 'Representative food photo for ' : 'Photo of ') + esc(altName) + '" loading="lazy"></div>'
     : '<div class="card-photo-slot card-photo-empty" aria-label="Food photo not provided">Food photo not provided</div>';
 }
 

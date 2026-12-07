@@ -1,5 +1,5 @@
-import {$, api, esc, needDiner, notice, post, selectedPlanDate, state} from './core.js?v=20261206-2';
-import {card} from './meal-card.js?v=20261206-2';
+import {$, api, esc, needDiner, notice, post, selectedPlanDate, state} from './core.js?v=20261207-1';
+import {card} from './meal-card.js?v=20261207-1';
 
 let lastAnalysis = null;
 let photoUrl = null;

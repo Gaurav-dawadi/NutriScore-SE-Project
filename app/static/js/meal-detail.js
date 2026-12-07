@@ -1,4 +1,4 @@
-import {$, api, esc, localDate, notice, post} from './core.js?v=20261206-2';
+import {$, api, esc, localDate, notice, post} from './core.js?v=20261207-1';
 
 const fields = [
   ['calories', 'Calories', 'kcal', 0],
@@ -41,7 +41,9 @@ function renderMeal(meal, user) {
   const nutrition = meal.nutrition?.per_serving || {};
   const rating = meal.rating || {};
   const image = meal.image_url
-    ? '<img class="detail-food-image" src="' + esc(meal.image_url) + '" alt="Photo of ' + esc(meal.name) + '">'
+    ? '<img class="detail-food-image" src="' + esc(meal.image_url) + '" alt="' +
+      (meal.image_illustrative ? 'Representative food photo for ' : 'Photo of ') + esc(meal.name) + '">' +
+      (meal.image_illustrative ? '<p class="image-caption">Representative food photo; not an official image of this menu item.</p>' : '')
     : '<div class="detail-food-placeholder">Food photo not provided</div>';
   const factors = (rating.factors || []).concat(rating.warnings || []);
   const factorContent = factors.length
@@ -71,14 +73,14 @@ function renderMeal(meal, user) {
     '<section class="detail-section"><h2>Ingredients</h2><p>' + esc(meal.ingredients || 'Ingredients were not provided.') + '</p></section>' +
     '<section class="detail-section"><h2>Nutrition per serving</h2><div class="detail-nutrients">' + nutrientRows(nutrition) + '</div></section>' +
     '<section class="detail-section"><h2>How this score was estimated</h2>' + factorContent + '</section>' +
-    planning
+    planning +
+    '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
 }
-// '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
 
 async function loadSharedChrome() {
   const [headerResponse, footerResponse] = await Promise.all([
-    fetch('/static/components/topbar.html?v=20261206-2'),
-    fetch('/static/components/landing-footer.html?v=20261206-2')
+    fetch('/static/components/topbar.html?v=20261207-1'),
+    fetch('/static/components/landing-footer.html?v=20261207-1')
   ]);
   if (!headerResponse.ok || !footerResponse.ok) throw new Error('Could not load the page header or footer.');
   $('#topbar-mount').innerHTML = await headerResponse.text();

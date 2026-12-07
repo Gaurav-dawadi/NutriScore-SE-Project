@@ -1,4 +1,4 @@
-import {$, api, esc, localDate, notice, post} from './core.js?v=20261206-2';
+import {$, api, esc, localDate, notice, post} from './core.js?v=20261207-1';
 
 const nutrients = [
   ['calories', 'Calories', 'kcal', 0], ['protein_g', 'Protein', 'g', 1],
@@ -36,14 +36,14 @@ function renderMeal(meal, user) {
     (meal.description ? '<section class="detail-section"><h2>Meal information</h2><p>' + esc(meal.description) + '</p></section>' : '') +
     '<section class="detail-section"><h2>Ingredients</h2><p>' + esc(meal.ingredients_text || 'Ingredients were not provided.') + '</p></section>' +
     '<section class="detail-section"><h2>Nutrition per serving</h2><div class="detail-nutrients">' + nutrientRows(meal.nutrition?.per_serving || {}) + '</div></section>' +
-    '<section class="detail-section"><h2>How this score was estimated</h2>' + factorContent + '</section>' + planning
+    '<section class="detail-section"><h2>How this score was estimated</h2>' + factorContent + '</section>' + planning +
+    '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
 }
-// '<p class="detail-disclaimer">Nutrition values and scores are estimates, not medical advice.</p></div>';
 
 async function loadChrome() {
   const [head, foot, account] = await Promise.all([
-    fetch('/static/components/topbar.html?v=20261206-2').then(response => response.text()),
-    fetch('/static/components/landing-footer.html?v=20261206-2').then(response => response.text()),
+    fetch('/static/components/topbar.html?v=20261207-1').then(response => response.text()),
+    fetch('/static/components/landing-footer.html?v=20261207-1').then(response => response.text()),
     api('/api/me').catch(() => ({user: null}))
   ]);
   $('#topbar-mount').innerHTML = head;

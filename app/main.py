@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import audit, database, init_db, now_text, public_user, row_dict
+from app.meal_coach import MealCoachError, ask_meal_coach
 from app.meal_vision import MealVisionError, identify_meal
 from app.nutrition import NUTRIENT_FIELDS, calculate_totals, nutrition_from_item
 from app.scoring import rate_food
@@ -121,7 +122,9 @@ def estimate_menu_item(row, goals=None):
         "status": row["status"],
         "ingredients": row["ingredients_text"],
         "description": row["description"] if "description" in row.keys() else "",
-        "image_url": f"/api/menu-items/{row['id']}/image" if row["image_data"] else None,
+        "image_url": (row["image_url"] if "image_url" in row.keys() and row["image_url"] else
+                      f"/api/menu-items/{row['id']}/image" if row["image_data"] else None),
+        "image_illustrative": bool(row["image_url"]) if "image_url" in row.keys() else False,
     }
 
 
@@ -522,6 +525,129 @@ def list_public_recipes(request: Request):
         return {"recipes": [recipe_detail(db, row, goals_for(user)) for row in rows]}
 
 
+@app.post("/api/meal-coach")
+def meal_coach(body: dict, user=Depends(require_diner)):
+    """Give a diner grounded suggestions from their goals, meals, and food catalog."""
+    question = body.get("question", "")
+    if not isinstance(question, str):
+        raise HTTPException(status_code=400, detail="Enter a question for the meal coach.")
+    question = question.strip()
+    if len(question) < 2 or len(question) > 600:
+        raise HTTPException(status_code=400, detail="Your question must be between 2 and 600 characters.")
+
+    goals = goals_for(user)
+    candidate_context = []
+    candidate_records = {}
+    recent_meals = []
+    with database() as db:
+        menu_rows = db.execute(
+            "SELECT * FROM menu_items WHERE status='approved' ORDER BY restaurant_name,name LIMIT 250"
+        ).fetchall()
+        menu_candidates = []
+        for row in menu_rows:
+            item = estimate_menu_item(row, goals)
+            candidate_id = f"restaurant:{item['id']}"
+            nutrients = item["nutrition"]["per_serving"]
+            summary = {
+                "id": candidate_id,
+                "type": "restaurant",
+                "name": item["name"],
+                "source": item["restaurant_name"],
+                "category": item["category"],
+                "nutrition_per_serving": nutrients,
+                "score": item["rating"]["score"],
+                "grade": item["rating"]["grade"],
+                "vegetarian": item["vegetarian"],
+                "ingredients": item["ingredients"][:240],
+            }
+            record = {
+                "id": item["id"], "type": "restaurant", "name": item["name"],
+                "restaurant_name": item["restaurant_name"], "category": item["category"],
+                "nutrition": item["nutrition"], "rating": item["rating"],
+                "vegetarian": item["vegetarian"], "image_url": item["image_url"],
+                "href": f"/meals/{item['id']}",
+            }
+            menu_candidates.append((summary, record, item["rating"]["score"]))
+
+        recipe_rows = db.execute(
+            """SELECT recipes.* FROM recipes
+               WHERE recipes.is_public=1
+                 AND EXISTS (SELECT 1 FROM recipe_ingredients WHERE recipe_ingredients.recipe_id=recipes.id)
+               ORDER BY recipes.created_at DESC,recipes.id DESC LIMIT 200"""
+        ).fetchall()
+        recipe_candidates = []
+        for row in recipe_rows:
+            detail = recipe_detail(db, row, goals)
+            candidate_id = f"recipe:{detail['id']}"
+            nutrition = detail["nutrition"]["per_serving"]
+            summary = {
+                "id": candidate_id,
+                "type": "homemade",
+                "name": detail["name"],
+                "category": "Homemade recipe",
+                "nutrition_per_serving": nutrition,
+                "score": detail["rating"]["score"],
+                "grade": detail["rating"]["grade"],
+                "vegetarian": detail["vegetarian"],
+                "ingredients": detail["ingredients_text"][:240],
+            }
+            record = {
+                "id": detail["id"], "type": "homemade", "name": detail["name"],
+                "restaurant_name": "Homemade meal", "category": "Homemade recipe",
+                "nutrition": detail["nutrition"], "rating": detail["rating"],
+                "vegetarian": detail["vegetarian"], "image_url": detail["image_url"],
+                "href": f"/homemade/{detail['id']}",
+            }
+            recipe_candidates.append((summary, record, detail["rating"]["score"]))
+
+        # Keep the context small enough for a local model while retaining a mix
+        # of restaurant meals and shared recipes.
+        menu_candidates.sort(key=lambda row: row[2], reverse=True)
+        recipe_candidates.sort(key=lambda row: row[2], reverse=True)
+        selected_candidates = menu_candidates[:45] + recipe_candidates[:30]
+        for summary, record, _score in selected_candidates:
+            candidate_context.append(summary)
+            candidate_records[summary["id"]] = record
+
+        history_rows = db.execute(
+            """SELECT title,source_type,meal_type,status,planned_for,nutrients_json
+               FROM logged_meals WHERE user_id=? ORDER BY planned_for DESC,id DESC LIMIT 12""",
+            (user["id"],),
+        ).fetchall()
+        for row in history_rows:
+            try:
+                saved_nutrition = json.loads(row["nutrients_json"] or "{}")
+            except (TypeError, json.JSONDecodeError):
+                saved_nutrition = {}
+            recent_meals.append({
+                "title": row["title"], "source": row["source_type"],
+                "meal_type": row["meal_type"], "status": row["status"],
+                "date": row["planned_for"],
+                "nutrition_per_serving": saved_nutrition.get("per_serving", {}),
+            })
+
+    context = {
+        "goals": goals,
+        "recent_meals": recent_meals,
+        "meal_candidates": candidate_context,
+    }
+    try:
+        coach_result = ask_meal_coach(question, context)
+    except MealCoachError as error:
+        raise HTTPException(status_code=error.status_code, detail=str(error)) from error
+
+    valid_ids = set(candidate_records)
+    selected_ids = []
+    for candidate_id in coach_result["recommendation_ids"]:
+        if candidate_id in valid_ids and candidate_id not in selected_ids:
+            selected_ids.append(candidate_id)
+    return {
+        "answer": coach_result["answer"] or "Here are a few meals from your available food data.",
+        "recommendations": [candidate_records[candidate_id] for candidate_id in selected_ids[:3]],
+        "disclaimer": "Suggestions use recorded meal data and nutrition estimates; they are not medical advice.",
+    }
+
+
 @app.get("/api/recipes/{recipe_id}")
 def get_recipe(recipe_id: int, request: Request):
     user = current_user(request, optional=True)
@@ -856,7 +982,8 @@ def partner_items(user=Depends(require_partner)):
     items = []
     for row in rows:
         item = row_dict(row)
-        item["image_url"] = f"/api/menu-items/{row['id']}/image" if row["image_data"] else None
+        item["image_url"] = row["image_url"] or (f"/api/menu-items/{row['id']}/image" if row["image_data"] else None)
+        item["image_illustrative"] = bool(row["image_url"])
         item.pop("image_data", None)
         items.append(item)
     return {"menu_items": items}
@@ -929,7 +1056,8 @@ def pending_items(user=Depends(require_admin)):
     items = []
     for row in rows:
         item = row_dict(row)
-        item["image_url"] = f"/api/menu-items/{row['id']}/image" if row["image_data"] else None
+        item["image_url"] = row["image_url"] or (f"/api/menu-items/{row['id']}/image" if row["image_data"] else None)
+        item["image_illustrative"] = bool(row["image_url"])
         item.pop("image_data", None)
         items.append(item)
     return {"menu_items": items}

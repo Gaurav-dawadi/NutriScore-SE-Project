@@ -1,4 +1,4 @@
-import {$, state, notice} from './core.js?v=20261206-2';
+import {$, state, notice} from './core.js?v=20261207-1';
 
 export function setCarouselSlide(index) {
   const slides = [...document.querySelectorAll('.carousel-slide')];

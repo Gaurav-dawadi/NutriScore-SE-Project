@@ -1,16 +1,17 @@
-import {$, localDate, notice} from './core.js?v=20261206-2';
-import {initAuth, openAuth, refreshMe} from './auth.js?v=20261206-2';
-import {initLanding} from './landing.js?v=20261206-2';
-import {initHomemadeMeals} from './homemade.js?v=20261206-2';
-import {initMenu} from './menu.js?v=20261206-2';
-import {initBuilder, loadIngredients} from './builder.js?v=20261206-2';
-import {initMealScanner} from './scan-meal.js?v=20261206-2';
-import {initPlan} from './plan.js?v=20261206-2';
-import {initHistory} from './history.js?v=20261206-2';
-import {initProfile} from './profile.js?v=20261206-2';
-import {initPartner, initPartnerProfile} from './partner.js?v=20261206-2';
-import {initAdmin} from './admin.js?v=20261206-2';
-import {initNavigation} from './navigation.js?v=20261206-2';
+import {$, localDate, notice} from './core.js?v=20261207-1';
+import {initAuth, openAuth, refreshMe} from './auth.js?v=20261207-1';
+import {initLanding} from './landing.js?v=20261207-1';
+import {initHomemadeMeals} from './homemade.js?v=20261207-1';
+import {initMenu} from './menu.js?v=20261207-1';
+import {initBuilder, loadIngredients} from './builder.js?v=20261207-1';
+import {initMealScanner} from './scan-meal.js?v=20261207-1';
+import {initMealCoach} from './meal-coach.js?v=20261207-2';
+import {initPlan} from './plan.js?v=20261207-1';
+import {initHistory} from './history.js?v=20261207-1';
+import {initProfile} from './profile.js?v=20261207-1';
+import {initPartner, initPartnerProfile} from './partner.js?v=20261207-1';
+import {initAdmin} from './admin.js?v=20261207-1';
+import {initNavigation} from './navigation.js?v=20261207-1';
 
 const components = [
   ['topbar-mount', 'topbar.html'],
@@ -20,6 +21,7 @@ const components = [
   ['restaurants-view-mount', 'restaurants-view.html'],
   ['builder-view-mount', 'builder-view.html'],
   ['scan-meal-view-mount', 'scan-meal-view.html'],
+  ['meal-coach-view-mount', 'meal-coach-view.html'],
   ['daily-plan-view-mount', 'daily-plan-view.html'],
   ['history-view-mount', 'history-view.html'],
   ['profile-view-mount', 'profile-view.html'],
@@ -37,7 +39,7 @@ const landingComponents = [
 
 async function mountComponents(items) {
   await Promise.all(items.map(async ([mountId, filename]) => {
-    const response = await fetch('/static/components/' + filename + '?v=20261206-2');
+    const response = await fetch('/static/components/' + filename + '?v=20261207-2');
     if (!response.ok) throw new Error('Could not load page component: ' + filename);
     document.getElementById(mountId).innerHTML = await response.text();
   }));
@@ -53,6 +55,7 @@ async function startApp() {
     initMenu();
     initBuilder();
     initMealScanner();
+    initMealCoach();
     initPlan();
     initHistory();
     initProfile();

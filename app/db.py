@@ -100,6 +100,7 @@ def init_db():
                 status TEXT NOT NULL DEFAULT 'approved',
                 partner_id INTEGER REFERENCES users(id),
                 image_data TEXT,
+                image_url TEXT,
                 ingredients_text TEXT NOT NULL DEFAULT '',
                 description TEXT NOT NULL DEFAULT '',
                 updated_at TEXT NOT NULL
@@ -187,6 +188,8 @@ def init_db():
         menu_columns = {row["name"] for row in db.execute("PRAGMA table_info(menu_items)")}
         if "image_data" not in menu_columns:
             db.execute("ALTER TABLE menu_items ADD COLUMN image_data TEXT")
+        if "image_url" not in menu_columns:
+            db.execute("ALTER TABLE menu_items ADD COLUMN image_url TEXT")
         if "ingredients_text" not in menu_columns:
             db.execute("ALTER TABLE menu_items ADD COLUMN ingredients_text TEXT NOT NULL DEFAULT ''")
         if "description" not in menu_columns:
@@ -266,21 +269,31 @@ def add_demo_ingredients(db):
 
 
 def add_demo_menu_items(db):
-    if db.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] > 0:
-        return
     examples = [
-        ("Green Garden", "Lentil and spinach bowl", "Bowl", 380, 465, 25, 68, 8, 9, 520, 1),
-        ("Green Garden", "Oat breakfast bowl", "Breakfast", 320, 390, 14, 65, 8, 12, 180, 1),
-        ("Quick Bite", "Crispy chicken sandwich", "Sandwich", 290, 610, 32, 55, 28, 8, 1480, 0),
-        ("Quick Bite", "French fries", "Side", 140, 437, 5, 58, 21, 1, 294, 0),
+        ("Green Garden", "Lentil and spinach bowl", "Bowl", 380, 465, 25, 68, 8, 9, 520, 1,
+         "https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=900&q=80"),
+        ("Green Garden", "Oat breakfast bowl", "Breakfast", 320, 390, 14, 65, 8, 12, 180, 1,
+         "https://images.unsplash.com/photo-1517673132405-a56a62b18caf?auto=format&fit=crop&w=900&q=80"),
+        ("Quick Bite", "Crispy chicken sandwich", "Sandwich", 290, 610, 32, 55, 28, 8, 1480, 0,
+         "https://images.unsplash.com/photo-1532550907401-a500c9a57435?auto=format&fit=crop&w=900&q=80"),
+        ("Quick Bite", "French fries", "Side", 140, 437, 5, 58, 21, 1, 294, 0,
+         "https://images.unsplash.com/photo-1504674900247-0877df9cc836?auto=format&fit=crop&w=900&q=80"),
     ]
-    for restaurant, name, category, portion, calories, protein, carbs, fat, sugar, sodium, vegetarian in examples:
+    if db.execute("SELECT COUNT(*) FROM menu_items").fetchone()[0] > 0:
+        for restaurant, name, *_nutrition, image_url in examples:
+            db.execute(
+                """UPDATE menu_items SET image_url=COALESCE(image_url,?)
+                   WHERE partner_id IS NULL AND restaurant_name=? AND name=?""",
+                (image_url, restaurant, name),
+            )
+        return
+    for restaurant, name, category, portion, calories, protein, carbs, fat, sugar, sodium, vegetarian, image_url in examples:
         db.execute(
             """INSERT INTO menu_items
-            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (restaurant_name,name,category,portion_grams,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,data_source,status,image_url,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (restaurant, name, category, portion, calories, protein, carbs, fat, sugar, sodium,
-             vegetarian, "Demo menu data - replace with verified partner data", "approved", now_text()),
+             vegetarian, "Demo menu data - replace with verified partner data", "approved", image_url, now_text()),
         )
 
 
