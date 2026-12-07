@@ -604,7 +604,7 @@ def meal_coach(body: dict, user=Depends(require_diner)):
         # of restaurant meals and shared recipes.
         menu_candidates.sort(key=lambda row: row[2], reverse=True)
         recipe_candidates.sort(key=lambda row: row[2], reverse=True)
-        selected_candidates = menu_candidates[:45] + recipe_candidates[:30]
+        selected_candidates = menu_candidates[:15] + recipe_candidates[:15]
         for summary, record, _score in selected_candidates:
             candidate_context.append(summary)
             candidate_records[summary["id"]] = record
