@@ -160,6 +160,22 @@ def ask_meal_coach(question, context):
         if recommendation_ids:
             break
 
+    # The model may return one selected meal directly as a JSON object rather
+    # than wrapping it in a list. Accept only its ID and display name; the API
+    # still looks up the actual meal data from the database.
+    single_candidate = result if result.get("id") else next(
+        (result.get(key) for key in ("recommendation", "recipe", "meal")
+         if isinstance(result.get(key), dict) and result[key].get("id")),
+        None,
+    )
+    if isinstance(single_candidate, dict):
+        candidate_id = single_candidate.get("id")
+        if isinstance(candidate_id, (str, int)) and not recommendation_ids:
+            recommendation_ids.append(str(candidate_id)[:40])
+        name = single_candidate.get("name")
+        if isinstance(name, str) and name not in recommended_names:
+            recommended_names.append(name[:100])
+
     answer = result.get("answer", "")
     if not isinstance(answer, str):
         answer = ""
@@ -185,12 +201,27 @@ def ask_meal_coach(question, context):
                                 recommended_names.append(name[:100])
                         if recommendation_ids:
                             break
+            nested_single = nested if nested.get("id") else next(
+                (nested.get(key) for key in ("recommendation", "recipe", "meal")
+                 if isinstance(nested.get(key), dict) and nested[key].get("id")),
+                None,
+            )
+            if isinstance(nested_single, dict):
+                candidate_id = nested_single.get("id")
+                if isinstance(candidate_id, (str, int)) and not recommendation_ids:
+                    recommendation_ids.append(str(candidate_id)[:40])
+                name = nested_single.get("name")
+                if isinstance(name, str) and name not in recommended_names:
+                    recommended_names.append(name[:100])
             nested_answer = nested.get("answer", "")
             answer = nested_answer if isinstance(nested_answer, str) and nested_answer != answer else ""
 
     if not answer:
         if recommended_names:
-            answer = "These meal options may fit your request. Review their recorded nutrition details below."
+            answer = (
+                "These meal options may fit your request: " + ", ".join(recommended_names[:3])
+                + ". Review their recorded nutrition details below."
+            )
         elif recommendation_ids:
             answer = "Here are meal options from the available food data. Review their nutrition details below."
         else:
