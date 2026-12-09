@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.db import audit, database, init_db, now_text, public_user, row_dict
+from app.coach_filter import shortlist
 from app.meal_coach import MealCoachError, ask_meal_coach
 from app.meal_vision import MealVisionError, identify_meal
 from app.nutrition import NUTRIENT_FIELDS, calculate_totals, nutrition_from_item
@@ -706,12 +707,8 @@ def meal_coach(body: dict, user=Depends(require_diner)):
             }
             recipe_candidates.append((summary, record, detail["rating"]["score"]))
 
-        # Keep the context small enough for a local model while retaining a mix
-        # of restaurant meals and shared recipes.
-        menu_candidates.sort(key=lambda row: row[2], reverse=True)
-        recipe_candidates.sort(key=lambda row: row[2], reverse=True)
-        selected_candidates = menu_candidates[:15] + recipe_candidates[:15]
-        for summary, record, _score in selected_candidates:
+        # Apply the diner's request and goals in code, then give the model a short list.
+        for summary, record, _score in shortlist(question, goals, menu_candidates + recipe_candidates):
             candidate_context.append(summary)
             candidate_records[summary["id"]] = record
 
@@ -737,20 +734,27 @@ def meal_coach(body: dict, user=Depends(require_diner)):
         "recent_meals": recent_meals,
         "meal_candidates": candidate_context,
     }
+    disclaimer = "Suggestions use recorded meal data and nutrition estimates; they are not medical advice."
+    if not candidate_records:
+        return {"answer": "No meal in the current data matches that request and your goals. Try changing the request.",
+                "recommendations": [], "disclaimer": disclaimer}
     try:
         coach_result = ask_meal_coach(question, context)
     except MealCoachError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
 
-    valid_ids = set(candidate_records)
-    selected_ids = []
-    for candidate_id in coach_result["recommendation_ids"]:
-        if candidate_id in valid_ids and candidate_id not in selected_ids:
-            selected_ids.append(candidate_id)
+    selected_ids = [i for i in dict.fromkeys(coach_result["recommendation_ids"]) if i in candidate_records][:3]
+    answer = coach_result["answer"]
+    # Top up from the ranked shortlist so the diner gets a few choices.
+    model_count = len(selected_ids)
+    selected_ids += [i for i in candidate_records if i not in selected_ids][:3 - model_count]
+    if model_count < 2 or answer.startswith("These meal options may fit"):
+        names = ", ".join(candidate_records[i]["name"] for i in selected_ids)
+        answer = f"These meal options may fit your request: {names}. Review their recorded nutrition details below."
     return {
-        "answer": coach_result["answer"] or "Here are a few meals from your available food data.",
-        "recommendations": [candidate_records[candidate_id] for candidate_id in selected_ids[:3]],
-        "disclaimer": "Suggestions use recorded meal data and nutrition estimates; they are not medical advice.",
+        "answer": answer,
+        "recommendations": [candidate_records[i] for i in selected_ids],
+        "disclaimer": disclaimer,
     }
 
 

@@ -90,10 +90,10 @@ def ask_meal_coach(question, context):
             {"role": "system", "content": system_message},
             {
                 "role": "user",
-                "content": json.dumps({"question": question, "diner_context": context}, ensure_ascii=False),
+                "content": json.dumps({"diner_context": context, "question": question}, ensure_ascii=False),
             },
         ],
-        "options": {"temperature": 0.2},
+        "options": {"temperature": 0.2, "num_ctx": 8192},
     }
     def send_chat(body):
         request = Request(
