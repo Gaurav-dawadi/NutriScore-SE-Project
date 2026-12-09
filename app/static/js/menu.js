@@ -1,6 +1,6 @@
-import {$, api, post, state, needDiner, notice, selectedPlanDate} from './core.js?v=20261207-1';
-import {mealSummaryCard} from './meal-card.js?v=20261207-1';
-import {loadPlan} from './plan.js?v=20261207-1';
+import {$, api, post, state, needDiner, notice, selectedPlanDate} from './core.js?v=20261208-5';
+import {mealSummaryCard} from './meal-card.js?v=20261208-5';
+import {loadPlan} from './plan.js?v=20261208-5';
 
 export async function loadMenu(search = '') {
   const data = await api('/api/menu-items?search=' + encodeURIComponent(search));

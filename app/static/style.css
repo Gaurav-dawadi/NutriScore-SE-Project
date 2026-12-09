@@ -1125,9 +1125,12 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .scan-review>label,.scan-food-row label{display:grid;gap:6px;color:#52665e;font-size:13px}
 .scan-meal-controls{margin:14px 0}
 .scan-items{display:grid;gap:10px;margin-top:14px}
-.scan-food-row{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,1.4fr) minmax(110px,.6fr) auto;align-items:end;gap:10px;padding:12px;border:1px solid #e2e9e3;border-radius:12px;background:white}
+.scan-food-row{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(180px,1fr) minmax(200px,1.2fr) minmax(110px,.55fr) auto;align-items:end;gap:10px;padding:12px;border:1px solid #e2e9e3;border-radius:12px;background:white}
 .scan-food-label{display:grid;gap:4px;overflow-wrap:anywhere}
 .scan-food-label b{color:#294b3b}
+.scan-custom-nutrition{grid-column:1/-1;display:grid;grid-template-columns:repeat(6,minmax(90px,1fr));gap:8px;padding:12px;border-radius:10px;background:#f5f8f5}
+.scan-custom-nutrition p{grid-column:1/-1;margin:0 0 2px;font-size:13px}
+.scan-custom-nutrition label{font-size:12px}
 .scan-actions{margin-top:16px}
 .scan-estimate-note{margin:12px 0 0;color:#66776f;font-size:13px}
 
@@ -1154,6 +1157,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
   .scan-review{padding:16px}
   .scan-food-row{grid-template-columns:1fr 1fr}
   .scan-food-label{grid-column:1/-1}
+  .scan-custom-nutrition{grid-template-columns:repeat(2,minmax(100px,1fr))}
   .scan-food-row .remove-scan-item{justify-self:start}
   .meal-detail-layout{grid-template-columns:1fr;padding:18px;gap:20px}
   .detail-food-image,.detail-food-placeholder{min-height:220px;max-height:320px}

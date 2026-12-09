@@ -67,7 +67,7 @@ load_project_env()
 
 def identify_meal(image_bytes, mime_type, catalog_names):
     """Use a local Ollama vision model for editable food and portion guesses."""
-    catalog = ", ".join(catalog_names[:300])
+    catalog = ", ".join(catalog_names)
     schema = {
         "type": "object",
         "properties": {
@@ -96,8 +96,9 @@ def identify_meal(image_bytes, mime_type, catalog_names):
         "Inspect this photo of a meal. Identify visible food components and estimate each item's "
         "edible portion in grams. These are rough visual guesses, not measured quantities. Do not "
         "invent hidden ingredients or nutrition facts. For catalog_ingredient, use an exact name "
-        "from this ingredient catalog only when it is a reasonable match; otherwise return an "
-        "empty string. Catalog: " + catalog + ". If no meal is visible, set meal_detected false "
+        "from this ingredient catalog only when it is a reasonable match. Normalize common wording "
+        "differences to the closest catalog item (for example, sweet potato mash can match Mashed sweet potato); "
+        "otherwise return an empty string. Catalog: " + catalog + ". If no meal is visible, set meal_detected false "
         "and return an empty items list. Keep the meal name short and the note brief."
     )
     model = os.getenv("NUTRISCORE_VISION_MODEL", "qwen2.5vl:3b").strip()

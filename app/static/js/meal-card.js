@@ -1,4 +1,4 @@
-import {esc, fields, state} from './core.js?v=20261207-1';
+import {esc, fields, state} from './core.js?v=20261208-5';
 
 function nutrientTiles(nutrition = {}) {
   return Object.keys(fields).map(key => '<span>' + fields[key] + '<br><b>' +
@@ -13,6 +13,25 @@ function photoSlot(item, altName) {
     : '<div class="card-photo-slot card-photo-empty" aria-label="Food photo not provided">Food photo not provided</div>';
 }
 
+function ingredientNames(value) {
+  if (!value) return '';
+  if (Array.isArray(value)) {
+    return value.map(ingredient => {
+      if (typeof ingredient === 'string') return ingredient;
+      if (!ingredient || typeof ingredient !== 'object') return '';
+      if (typeof ingredient.name === 'string') return ingredient.name;
+      if (typeof ingredient.ingredient_name === 'string') return ingredient.ingredient_name;
+      if (typeof ingredient.label === 'string') return ingredient.label;
+      if (ingredient.ingredient && typeof ingredient.ingredient === 'object') {
+        return ingredientNames([ingredient.ingredient]);
+      }
+      return '';
+    }).filter(Boolean).join(', ');
+  }
+  if (typeof value === 'string') return value;
+  return '';
+}
+
 export function card(item, title, subtitle) {
   const nutrition = item.nutrition?.per_serving || item.nutrition || item;
   const rating = item.rating || item;
@@ -23,7 +42,9 @@ export function card(item, title, subtitle) {
     ? '<button class="log-restaurant" data-id="' + esc(item.id) + '" data-name="' + esc(item.name) + '">Add to daily plan</button>' : '';
   const reasons = (rating.factors || []).concat(rating.warnings || []).map(esc).join('<br>');
   const photo = item.image_url ? photoSlot(item, item.name || title || 'food') : '';
-  const ingredientText = item.ingredients ? '<p class="ingredients"><b>Ingredients:</b> ' + esc(item.ingredients) + '</p>' : '';
+  const ingredients = typeof item.ingredients_text === 'string' && item.ingredients_text.trim()
+    ? item.ingredients_text : ingredientNames(item.ingredients);
+  const ingredientText = ingredients ? '<p class="ingredients"><b>Ingredients:</b> ' + esc(ingredients) + '</p>' : '';
   const mealLink = item.id
     ? ' meal-card" data-meal-id="' + esc(item.id) + '" role="link" tabindex="0" aria-label="View details for ' +
       esc(title || item.name) + ' at ' + esc(subtitle || item.restaurant_name || 'restaurant') + '"'

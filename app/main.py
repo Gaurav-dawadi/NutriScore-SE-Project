@@ -24,6 +24,16 @@ ROOT = Path(__file__).resolve().parent.parent
 STATIC = Path(__file__).resolve().parent / "static"
 app = FastAPI(title="NutriScore", description="Meal nutrition estimates and quality scores")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+
+
+@app.middleware("http")
+async def revalidate_static_files(request, call_next):
+    """Make browsers check for newer scripts and components before reusing them."""
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
 GOAL_NAMES = {"low_sodium", "high_protein", "vegetarian", "low_sugar", "low_fat"}
 MEAL_TYPES = {"breakfast", "lunch", "dinner", "snack"}
 
@@ -35,7 +45,7 @@ def start_app():
 
 @app.get("/", include_in_schema=False)
 def home():
-    return FileResponse(STATIC / "index.html")
+    return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/meals/{menu_item_id}", include_in_schema=False)
@@ -155,8 +165,65 @@ def ingredient_rows(db, entries):
     return rows
 
 
+def meal_ingredient_rows(db, entries):
+    """Resolve catalog ingredients and validate one-off ingredients entered by a diner."""
+    if not isinstance(entries, list) or not entries:
+        raise HTTPException(status_code=400, detail="Add at least one ingredient.")
+    if len(entries) > 50:
+        raise HTTPException(status_code=400, detail="A meal can include up to 50 ingredients.")
+    rows = []
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise HTTPException(status_code=400, detail="Each ingredient must be an object.")
+        try:
+            grams = float(entry["grams"])
+        except (KeyError, TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Each ingredient needs a valid amount in grams.")
+        if not 0 < grams <= 10000:
+            raise HTTPException(status_code=400, detail="Ingredient grams must be between 0 and 10,000.")
+
+        ingredient_id = entry.get("ingredient_id")
+        if ingredient_id not in (None, "", 0, "0"):
+            try:
+                ingredient_id = int(ingredient_id)
+            except (TypeError, ValueError):
+                raise HTTPException(status_code=400, detail="ingredient_id must be a whole number.")
+            key = ("catalog", ingredient_id)
+            if key in seen:
+                raise HTTPException(status_code=400, detail="Add each ingredient once and combine its total grams.")
+            seen.add(key)
+            row = db.execute("SELECT * FROM ingredients WHERE id=?", (ingredient_id,)).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail=f"Ingredient {ingredient_id} was not found.")
+            record = dict(row)
+            record["grams"] = grams
+            rows.append(record)
+            continue
+
+        name = str(entry.get("name", "")).strip()
+        if not name or len(name) > 100:
+            raise HTTPException(status_code=400, detail="Type an ingredient name (up to 100 characters).")
+        key = ("custom", normalize_ingredient_label(name))
+        if key in seen:
+            raise HTTPException(status_code=400, detail="Add each ingredient once and combine its total grams.")
+        seen.add(key)
+        custom_nutrition = entry.get("nutrition_per_100g")
+        if not isinstance(custom_nutrition, dict):
+            raise HTTPException(status_code=400, detail=f"Enter nutrition values per 100 g for {name}.")
+        record = {"id": None, "name": name, "grams": grams, "vegetarian": bool(entry.get("vegetarian", False)),
+                  "source": "Diner-entered nutrition values (unverified)"}
+        for field in NUTRIENT_FIELDS:
+            if field not in custom_nutrition or custom_nutrition[field] in (None, ""):
+                raise HTTPException(status_code=400, detail=f"Enter {field.replace('_', ' ')} per 100 g for {name}.")
+            record[field] = safe_float(custom_nutrition[field], f"{name}: {field}")
+        record["grams"] = grams
+        rows.append(record)
+    return rows
+
+
 def compute_meal(db, entries, servings, goals=None):
-    rows = ingredient_rows(db, entries)
+    rows = meal_ingredient_rows(db, entries)
     nutrients = calculate_totals(rows, servings)
     vegetarian = all(bool(row["vegetarian"]) for row in rows)
     rating = normalized_score(nutrients["per_serving"], goals, vegetarian)
@@ -167,7 +234,10 @@ def compute_meal(db, entries, servings, goals=None):
         "data_source": "; ".join(sources),
         "estimate_label": "Estimate",
         "vegetarian": vegetarian,
-        "ingredients": [{"ingredient_id": row["id"], "name": row["name"], "grams": row["grams"]} for row in rows],
+        "ingredients": [{"ingredient_id": row["id"], "name": row["name"], "grams": row["grams"]}
+                        if row["id"] is not None else {"name": row["name"], "grams": row["grams"], "custom": True}
+                        for row in rows],
+        "ingredients_text": ", ".join(row["name"] for row in rows),
     }
 
 
@@ -374,6 +444,35 @@ def calculate(body: dict, request: Request):
         return compute_meal(db, body.get("ingredients", []), servings, goals_for(user))
 
 
+def normalize_ingredient_label(value):
+    """Normalize common food phrase variants for catalog matching."""
+    words = re.findall(r"[a-z0-9]+", str(value or "").casefold())
+    replacements = {"mashed": "mash", "mashes": "mash", "potatoes": "potato", "tomatoes": "tomato", "breasts": "breast"}
+    ignored = {"a", "an", "the", "of", "with", "and", "cooked", "steamed", "grilled", "boiled", "roasted"}
+    return " ".join(replacements.get(word, word) for word in words if word not in ignored)
+
+
+def match_ingredient_id(label, rows):
+    """Return the best reasonable ingredient match without silently guessing unrelated foods."""
+    query = normalize_ingredient_label(label)
+    if not query:
+        return None
+    by_normalized_name = {normalize_ingredient_label(row["name"]): row for row in rows}
+    if query in by_normalized_name:
+        return by_normalized_name[query]["id"]
+
+    query_words = set(query.split())
+    best_row, best_score = None, 0.0
+    for row in rows:
+        candidate = set(normalize_ingredient_label(row["name"]).split())
+        if not candidate:
+            continue
+        score = len(query_words & candidate) / max(len(query_words), len(candidate))
+        if score > best_score:
+            best_row, best_score = row, score
+    return best_row["id"] if best_row and best_score >= 0.67 else None
+
+
 @app.post("/api/scan-meal")
 async def scan_meal_photo(file: UploadFile = File(...), user=Depends(require_diner)):
     """Identify visible food components; diner confirms ingredients and amounts."""
@@ -391,16 +490,23 @@ async def scan_meal_photo(file: UploadFile = File(...), user=Depends(require_din
     if not signature_is_valid:
         raise HTTPException(status_code=400, detail="The selected file does not match its image type.")
     with database() as db:
-        rows = db.execute("SELECT id,name FROM ingredients ORDER BY name LIMIT 300").fetchall()
-    by_name = {row["name"].strip().casefold(): row["id"] for row in rows}
+        rows = db.execute("SELECT id,name FROM ingredients ORDER BY name").fetchall()
     try:
         analysis = identify_meal(image_bytes, mime_type, [row["name"] for row in rows])
     except MealVisionError as error:
         raise HTTPException(status_code=error.status_code, detail=str(error)) from error
-    analysis["items"] = [{
-        **item,
-        "ingredient_id": by_name.get(item["catalog_ingredient"].casefold()),
-    } for item in analysis["items"]]
+    matched_items = []
+    for item in analysis["items"]:
+        ingredient_id = match_ingredient_id(item.get("catalog_ingredient"), rows)
+        if ingredient_id is None:
+            ingredient_id = match_ingredient_id(item.get("name"), rows)
+        matched_name = next((row["name"] for row in rows if row["id"] == ingredient_id), "")
+        matched_items.append({
+            **item,
+            "ingredient_id": ingredient_id,
+            "catalog_ingredient": matched_name or item.get("catalog_ingredient", ""),
+        })
+    analysis["items"] = matched_items
     return analysis
 
 

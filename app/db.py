@@ -250,13 +250,13 @@ def add_demo_users(db):
 
 
 def add_demo_ingredients(db):
-    if db.execute("SELECT COUNT(*) FROM ingredients").fetchone()[0] > 0:
-        return
+    # Seed missing demo ingredients on both new and existing databases. Existing
+    # catalog entries (including administrator edits) are never overwritten.
     seed_file = ROOT / "data" / "demo_ingredients.csv"
     with seed_file.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             db.execute(
-                """INSERT INTO ingredients
+                """INSERT OR IGNORE INTO ingredients
                 (name,category,calories,protein_g,carbohydrates_g,fat_g,sugar_g,sodium_mg,vegetarian,source,updated_at)
                 VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
                 (
