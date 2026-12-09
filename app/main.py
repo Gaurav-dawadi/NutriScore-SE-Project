@@ -49,6 +49,12 @@ def home():
     return FileResponse(STATIC / "index.html", headers={"Cache-Control": "no-store"})
 
 
+@app.get("/browse/restaurants", include_in_schema=False)
+@app.get("/browse/homemade", include_in_schema=False)
+def browse_page():
+    return FileResponse(STATIC / "browse.html", headers={"Cache-Control": "no-store"})
+
+
 @app.get("/meals/{menu_item_id}", include_in_schema=False)
 def meal_detail_page(menu_item_id: int):
     return FileResponse(STATIC / "meal.html")
@@ -210,6 +216,10 @@ def meal_ingredient_rows(db, entries):
             raise HTTPException(status_code=400, detail="Add each ingredient once and combine its total grams.")
         seen.add(key)
         custom_nutrition = entry.get("nutrition_per_100g")
+        if custom_nutrition is None:
+            # Typed by the diner with no catalog record: list it, but never guess its nutrition.
+            rows.append({"id": None, "name": name, "grams": grams, "vegetarian": False, "uncounted": True})
+            continue
         if not isinstance(custom_nutrition, dict):
             raise HTTPException(status_code=400, detail=f"Enter nutrition values per 100 g for {name}.")
         record = {"id": None, "name": name, "grams": grams, "vegetarian": bool(entry.get("vegetarian", False)),
@@ -225,11 +235,18 @@ def meal_ingredient_rows(db, entries):
 
 def compute_meal(db, entries, servings, goals=None):
     rows = meal_ingredient_rows(db, entries)
-    nutrients = calculate_totals(rows, servings)
+    counted = [row for row in rows if not row.get("uncounted")]
+    if not counted:
+        raise HTTPException(status_code=400, detail="Select at least one catalog ingredient to calculate nutrition.")
+    uncounted = [row["name"] for row in rows if row.get("uncounted")]
+    nutrients = calculate_totals(counted, servings)
     vegetarian = all(bool(row["vegetarian"]) for row in rows)
     rating = normalized_score(nutrients["per_serving"], goals, vegetarian)
-    sources = sorted({row["source"] for row in rows})
+    sources = sorted({row["source"] for row in counted})
+    if uncounted:
+        sources.append("Partial estimate, not counted: " + ", ".join(uncounted))
     return {
+        "uncounted": uncounted,
         "nutrition": nutrients,
         "rating": rating,
         "data_source": "; ".join(sources),
@@ -512,7 +529,8 @@ async def scan_meal_photo(file: UploadFile = File(...), user=Depends(require_din
 
 
 @app.get("/api/menu-items")
-def search_menu_items(request: Request, search: str = ""):
+def search_menu_items(request: Request, search: str = "", limit: int = 100, offset: int = 0):
+    limit, offset = max(1, min(limit, 100)), max(0, offset)
     user = current_user(request, optional=True)
     query = f"%{search.strip()}%"
     with database() as db:
@@ -520,15 +538,15 @@ def search_menu_items(request: Request, search: str = ""):
             rows = db.execute(
                 """SELECT * FROM menu_items
                    WHERE partner_id=? AND (name LIKE ? OR restaurant_name LIKE ?)
-                   ORDER BY updated_at DESC,id DESC LIMIT 100""",
-                (user["id"], query, query),
+                   ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?""",
+                (user["id"], query, query, limit, offset),
             ).fetchall()
         else:
             rows = db.execute(
                 """SELECT * FROM menu_items
                    WHERE status='approved' AND (name LIKE ? OR restaurant_name LIKE ?)
-                   ORDER BY restaurant_name,name LIMIT 100""",
-                (query, query),
+                   ORDER BY restaurant_name,name,id LIMIT ? OFFSET ?""",
+                (query, query, limit, offset),
             ).fetchall()
     return {"menu_items": [estimate_menu_item(row, goals_for(user)) for row in rows]}
 
@@ -625,10 +643,11 @@ def recipe_detail(db, recipe, goals=None):
 
 
 @app.get("/api/recipes/public")
-def list_public_recipes(request: Request):
+def list_public_recipes(request: Request, limit: int = 100, offset: int = 0):
+    limit, offset = max(1, min(limit, 100)), max(0, offset)
     user = current_user(request, optional=True)
     with database() as db:
-        rows = db.execute("SELECT * FROM recipes WHERE is_public=1 ORDER BY created_at DESC,id DESC LIMIT 100").fetchall()
+        rows = db.execute("SELECT * FROM recipes WHERE is_public=1 ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?", (limit, offset)).fetchall()
         return {"recipes": [recipe_detail(db, row, goals_for(user)) for row in rows]}
 
 

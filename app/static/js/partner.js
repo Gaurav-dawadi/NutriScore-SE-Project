@@ -1,5 +1,5 @@
-import {$, api, notice, post, showView, state} from './core.js?v=20261208-5';
-import {loadMenu} from './menu.js?v=20261208-5';
+import {$, api, notice, post, showView, state} from './core.js?v=20261208-7';
+import {loadMenu} from './menu.js?v=20261208-7';
 
 let partnerProfileComplete = false;
 

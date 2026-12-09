@@ -1,4 +1,4 @@
-import {$, api, esc, localDate, notice, post} from './core.js?v=20261208-5';
+import {$, api, esc, localDate, notice, post} from './core.js?v=20261208-7';
 
 const nutrients = [
   ['calories', 'Calories', 'kcal', 0], ['protein_g', 'Protein', 'g', 1],
@@ -42,8 +42,8 @@ function renderMeal(meal, user) {
 
 async function loadChrome() {
   const [head, foot, account] = await Promise.all([
-    fetch('/static/components/topbar.html?v=20261208-5').then(response => response.text()),
-    fetch('/static/components/landing-footer.html?v=20261208-5').then(response => response.text()),
+    fetch('/static/components/topbar.html?v=20261208-7').then(response => response.text()),
+    fetch('/static/components/landing-footer.html?v=20261208-7').then(response => response.text()),
     api('/api/me').catch(() => ({user: null}))
   ]);
   $('#topbar-mount').innerHTML = head;

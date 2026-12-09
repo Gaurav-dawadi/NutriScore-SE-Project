@@ -1,5 +1,5 @@
-import {$, api, notice, post, state} from './core.js?v=20261208-5';
-import {mealSummaryCard} from './meal-card.js?v=20261208-5';
+import {$, api, notice, post, state} from './core.js?v=20261208-7';
+import {mealSummaryCard} from './meal-card.js?v=20261208-7';
 
 function clearResponse() {
   $('#meal-coach-response').classList.add('hidden');

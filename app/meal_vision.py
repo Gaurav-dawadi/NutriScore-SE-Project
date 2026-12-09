@@ -1,11 +1,14 @@
 """Optional vision-assisted meal identification for the diner scanner."""
 
 import base64
+import io
 import json
 import os
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
+
+from PIL import Image, ImageOps
 
 
 class MealVisionError(Exception):
@@ -65,6 +68,21 @@ def load_project_env():
 load_project_env()
 
 
+def shrink_image(image_bytes, max_side=1024):
+    """Return an upright JPEG no larger than max_side, so the local model works faster."""
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as source:
+            image = ImageOps.exif_transpose(source).convert("RGBA")
+        image.thumbnail((max_side, max_side))
+        flat = Image.new("RGB", image.size, "white")
+        flat.paste(image, mask=image.getchannel("A"))
+        output = io.BytesIO()
+        flat.save(output, "JPEG", quality=85)
+        return output.getvalue()
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return image_bytes
+
+
 def identify_meal(image_bytes, mime_type, catalog_names):
     """Use a local Ollama vision model for editable food and portion guesses."""
     catalog = ", ".join(catalog_names)
@@ -110,7 +128,7 @@ def identify_meal(image_bytes, mime_type, catalog_names):
         "messages": [{
             "role": "user",
             "content": prompt,
-            "images": [base64.b64encode(image_bytes).decode("ascii")],
+            "images": [base64.b64encode(shrink_image(image_bytes)).decode("ascii")],
         }],
         "options": {"temperature": 0},
     }
@@ -121,7 +139,7 @@ def identify_meal(image_bytes, mime_type, catalog_names):
         method="POST",
     )
     try:
-        with urlopen(request, timeout=60) as response:
+        with urlopen(request, timeout=180) as response:
             result = json.loads(response.read().decode("utf-8"))
     except HTTPError as error:
         _, provider_detail = _provider_details(error)

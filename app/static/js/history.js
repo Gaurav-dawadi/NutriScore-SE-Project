@@ -1,5 +1,5 @@
-import {$, api, localDate, needLogin, notice, nutritionTotals} from './core.js?v=20261208-5';
-import {dailyMealCard} from './meal-card.js?v=20261208-5';
+import {$, api, localDate, needLogin, notice, nutritionTotals} from './core.js?v=20261208-7';
+import {dailyMealCard} from './meal-card.js?v=20261208-7';
 
 export function initHistory() {
   $('#load-history').addEventListener('click', async () => {

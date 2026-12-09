@@ -1,5 +1,5 @@
-import {$, api, esc, needDiner, notice, post, selectedPlanDate, state} from './core.js?v=20261208-5';
-import {card} from './meal-card.js?v=20261208-5';
+import {$, api, esc, needDiner, notice, post, selectedPlanDate, state} from './core.js?v=20261208-7';
+import {card} from './meal-card.js?v=20261208-7';
 
 let lastAnalysis = null;
 let photoUrl = null;
@@ -37,62 +37,55 @@ function suggestedIngredientId(item) {
   return best?.id || '';
 }
 
-function ingredientOptions(selectedId = '') {
-  return '<option value="">Choose a catalog ingredient</option>' + state.ingredients.map(item =>
-    '<option value="' + item.id + '"' + (String(item.id) === String(selectedId) ? ' selected' : '') + '>' +
-    esc(item.name) + '</option>'
-  ).join('');
+function catalogMatch(name) {
+  const typed = name.trim().toLowerCase();
+  return state.ingredients.find(item => item.name.toLowerCase() === typed);
+}
+
+function refreshCatalogList() {
+  let list = $('#scan-catalog');
+  if (!list) {
+    list = document.createElement('datalist');
+    list.id = 'scan-catalog';
+    document.body.append(list);
+  }
+  list.innerHTML = state.ingredients.map(item => '<option value="' + esc(item.name) + '"></option>').join('');
 }
 
 function addFoodRow(item = {}) {
+  refreshCatalogList();
   const selectedId = suggestedIngredientId(item);
+  const matched = state.ingredients.find(ingredient => ingredient.id === selectedId);
   const row = document.createElement('div');
   row.className = 'scan-food-row';
-  const name = item.catalog_ingredient || item.name || '';
   row.innerHTML = '<div class="scan-food-label"><b>' + esc(item.name || 'Food item') + '</b><span class="muted">Photo guess · ' +
-    esc(item.confidence || 'review') + ' confidence</span></div><label>Detected ingredient (editable)<input class="scan-name" maxlength="100" value="' +
-    esc(name) + '" placeholder="Type ingredient name"></label><label>Match to ingredient<select class="scan-ingredient">' +
-    ingredientOptions(selectedId) + '</select></label><label>Amount (g)<input class="scan-grams" type="number" min="1" max="10000" step="1" value="' +
-    Number(item.estimated_grams || 100) + '"></label><button class="secondary remove-scan-item" type="button" aria-label="Remove food item">Remove</button>' +
-    '<div class="scan-custom-nutrition' + (selectedId ? ' hidden' : '') + '"><p class="muted">Not in the catalog? Keep or edit the ingredient name above and enter nutrition per 100 g from its label. We do not guess missing nutrition values.</p>' +
-    '<label>Calories<input data-nutrient="calories" type="number" min="0" step="0.01" placeholder="kcal"></label>' +
-    '<label>Protein<input data-nutrient="protein_g" type="number" min="0" step="0.01" placeholder="g"></label>' +
-    '<label>Carbohydrates<input data-nutrient="carbohydrates_g" type="number" min="0" step="0.01" placeholder="g"></label>' +
-    '<label>Fat<input data-nutrient="fat_g" type="number" min="0" step="0.01" placeholder="g"></label>' +
-    '<label>Sugar<input data-nutrient="sugar_g" type="number" min="0" step="0.01" placeholder="g"></label>' +
-    '<label>Sodium<input data-nutrient="sodium_mg" type="number" min="0" step="0.01" placeholder="mg"></label></div>';
+    esc(item.confidence || 'review') + ' confidence</span></div><label>Ingredient (select or type)<input class="scan-name" list="scan-catalog" maxlength="100" autocomplete="off" value="' +
+    esc(matched?.name || item.name || '') + '" placeholder="Select or type an ingredient"></label><label>Amount (g)<input class="scan-grams" type="number" min="1" max="10000" step="1" value="' +
+    Number(item.estimated_grams || 100) + '"></label><button class="secondary remove-scan-item" type="button" aria-label="Remove food item">Remove</button>';
+  const input = row.querySelector('.scan-name');
+  // Empty the box while choosing so the whole list shows; restore it if nothing is picked.
+  let previous = '';
+  input.addEventListener('focus', () => { previous = input.value; input.value = ''; input.placeholder = previous || 'Select or type an ingredient'; });
+  input.addEventListener('blur', () => { if (!input.value.trim()) input.value = previous; });
   $('#scan-items').append(row);
 }
 
 function reviewedIngredients() {
-  const entries = [...document.querySelectorAll('.scan-food-row')].map(row => {
-    const ingredientId = Number(row.querySelector('.scan-ingredient').value);
-    const grams = Number(row.querySelector('.scan-grams').value);
-    if (ingredientId) return {ingredient_id: ingredientId, grams};
-    const name = row.querySelector('.scan-name').value.trim();
-    const nutrition_per_100g = {};
-    row.querySelectorAll('[data-nutrient]').forEach(input => {
-      nutrition_per_100g[input.dataset.nutrient] = input.value;
-    });
-    return {name, grams, nutrition_per_100g};
-  });
-  if (!entries.length) throw new Error('Add at least one food item.');
-  if (entries.some(item => !item.grams || item.grams < 1 || item.grams > 10000)) throw new Error('Enter a positive amount (up to 10,000 g) for every food item.');
-  for (const item of entries) {
-    if (item.ingredient_id) continue;
-    if (!item.name) throw new Error('Type a name for each ingredient that is not in the catalog.');
-    if (Object.values(item.nutrition_per_100g).some(value => value === '')) {
-      throw new Error('Choose a catalog item or enter all six nutrition values per 100 g for each custom ingredient.');
-    }
-  }
   const combined = new Map();
-  entries.forEach(item => {
-    if (!item.ingredient_id) return;
-    const current = combined.get(item.ingredient_id) || 0;
-    combined.set(item.ingredient_id, current + item.grams);
-  });
-  const catalogEntries = [...combined.entries()].map(([ingredient_id, grams]) => ({ingredient_id, grams}));
-  return [...catalogEntries, ...entries.filter(item => !item.ingredient_id)];
+  const rows = [...document.querySelectorAll('.scan-food-row')];
+  if (!rows.length) throw new Error('Add at least one food item.');
+  for (const row of rows) {
+    const name = row.querySelector('.scan-name').value.trim();
+    const grams = Number(row.querySelector('.scan-grams').value);
+    if (!name) throw new Error('Select or type a name for every food item.');
+    if (!grams || grams < 1 || grams > 10000) throw new Error('Enter a positive amount (up to 10,000 g) for every food item.');
+    const match = catalogMatch(name);
+    const key = match ? match.id : name.toLowerCase();
+    const entry = combined.get(key) || (match ? {ingredient_id: match.id, grams: 0} : {name, grams: 0});
+    entry.grams += grams;
+    combined.set(key, entry);
+  }
+  return [...combined.values()];
 }
 
 export function initMealScanner() {
@@ -153,30 +146,6 @@ export function initMealScanner() {
     const remove = event.target.closest('.remove-scan-item');
     if (remove) remove.closest('.scan-food-row').remove();
   });
-  $('#scan-items').addEventListener('change', event => {
-    const select = event.target.closest('.scan-ingredient');
-    if (!select) return;
-    const row = select.closest('.scan-food-row');
-    const customNutrition = row.querySelector('.scan-custom-nutrition');
-    if (select.value) {
-      customNutrition.classList.add('hidden');
-      row.querySelector('.scan-name').value = select.options[select.selectedIndex].textContent;
-    } else {
-      customNutrition.classList.remove('hidden');
-    }
-  });
-  $('#scan-items').addEventListener('input', event => {
-    const nameInput = event.target.closest('.scan-name');
-    if (!nameInput) return;
-    const row = nameInput.closest('.scan-food-row');
-    const select = row.querySelector('.scan-ingredient');
-    const selectedName = select.selectedOptions[0]?.textContent?.trim() || '';
-    if (select.value && nameInput.value.trim().toLowerCase() !== selectedName.toLowerCase()) {
-      select.value = '';
-      row.querySelector('.scan-custom-nutrition').classList.remove('hidden');
-    }
-  });
-
   $('#calculate-scan').addEventListener('click', async () => {
     try {
       const ingredients = reviewedIngredients();
@@ -185,6 +154,7 @@ export function initMealScanner() {
       const result = await api('/api/calculate', post({ingredients, servings}));
       const title = $('#scan-meal-name').value.trim() || 'Scanned meal';
       $('#scan-result').innerHTML = '<div class="result">' + card(result, title, 'Photo-assisted estimate') +
+        (result.uncounted?.length ? '<p class="scan-estimate-note"><b>Not counted in nutrition or score (not in catalog):</b> ' + esc(result.uncounted.join(', ')) + '</p>' : '') +
         '<p class="scan-estimate-note">Nutrition is calculated from the selected ingredient records and your confirmed weights. The photo guesses may be inaccurate.</p></div>';
       $('#log-scan').classList.remove('hidden');
     } catch (error) { notice(error.message); }

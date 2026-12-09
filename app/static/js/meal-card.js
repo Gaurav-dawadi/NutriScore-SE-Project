@@ -1,4 +1,4 @@
-import {esc, fields, state} from './core.js?v=20261208-5';
+import {esc, fields, state} from './core.js?v=20261208-7';
 
 function nutrientTiles(nutrition = {}) {
   return Object.keys(fields).map(key => '<span>' + fields[key] + '<br><b>' +
